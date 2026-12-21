@@ -1,41 +1,77 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SteamTag API Reference</title>
   <meta name="description" content="SteamTag serves normalized Steam profile JSON and self-contained SVG badges from a single endpoint using HTTP Accept content negotiation.">
   <link rel="stylesheet" href="./styles.css">
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = window.localStorage.getItem("steamtag-theme");
+        if (saved === "light" || saved === "dark") {
+          theme = saved;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+          theme = "light";
+        }
+      } catch (err) {}
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to documentation</a>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#top">
-        <span class="brand-mark" aria-hidden="true">ST</span>
-        <span>SteamTag</span>
-      </a>
-      <nav class="nav" aria-label="Documentation sections">
-        <a href="#endpoints">Endpoints</a>
-        <a href="#negotiation">Negotiation</a>
-        <a href="#params">Params</a>
-        <a href="#examples">Examples</a>
-        <a href="#errors">Errors</a>
-      </nav>
+      <a class="brand" href="#top">SteamTag<span class="brand-sep" aria-hidden="true">/</span><span class="brand-sub">Docs</span></a>
+      <div class="header-controls">
+        <nav class="nav" aria-label="Documentation sections">
+          <a href="#endpoints">Endpoints</a>
+          <a href="#negotiation">Negotiation</a>
+          <a href="#params">Params</a>
+          <a href="#examples">Examples</a>
+          <a href="#errors">Errors</a>
+        </nav>
+        <button id="theme-toggle" class="theme-btn" type="button" aria-label="Switch to light mode" aria-pressed="false" title="Switch to light mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="main" class="wrap">
     <section id="top" class="hero">
-      <h1>SteamTag</h1>
-      <p class="lead">
-        Zero-dependency Go service that turns a Steam vanity name or 17-digit SteamID64 into normalized profile JSON or a sharp-edged SVG badge from one resource endpoint.
-      </p>
-      <div class="base-url-bar">
-        <span class="base-url-label">Base URL</span>
-        <code class="base-url-value" data-base-url>https://steamtag.sorx.space</code>
+      <div>
+        <h1>SteamTag</h1>
+        <p class="lead">
+          Zero-dependency Go service that turns a Steam vanity name or 17-digit SteamID64 into normalized profile JSON or a sharp-edged SVG badge from one resource endpoint.
+        </p>
+        <div class="base-url-bar">
+          <span class="base-url-label">Base URL</span>
+          <code class="base-url-value" data-base-url>https://steamtag.sorx.space</code>
+        </div>
       </div>
+      <figure class="hero-preview">
+        <img
+          data-sample-dark="./sample-card.svg"
+          data-sample-light="./sample-card-light.svg"
+          src="./sample-card.svg"
+          width="460"
+          height="150"
+          fetchpriority="high"
+          alt="Sample SteamTag card SVG badge showing placeholder profile Example Player, online, level 42"
+        >
+        <figcaption class="preview-caption">Static sample output (placeholder profile, zero API calls).</figcaption>
+      </figure>
     </section>
 
     <section id="endpoints" class="section">
@@ -74,9 +110,33 @@
       <p class="note-line">
         <code>{username}</code> accepts a Steam vanity URL name (2 to 64 alphanumeric, <code>_</code>, or <code>-</code> characters) or a 17-digit SteamID64.
       </p>
+      <div class="sample-strip" aria-label="Sample shield and minimal SVG badges">
+        <div class="sample-item">
+          <span class="sample-label">style=shield</span>
+          <img
+            data-sample-dark="./sample-shield.svg"
+            data-sample-light="./sample-shield-light.svg"
+            src="./sample-shield.svg"
+            width="193"
+            height="22"
+            alt="Sample SteamTag shield SVG badge showing online and level 42"
+          >
+        </div>
+        <div class="sample-item">
+          <span class="sample-label">style=minimal</span>
+          <img
+            data-sample-dark="./sample-minimal.svg"
+            data-sample-light="./sample-minimal-light.svg"
+            src="./sample-minimal.svg"
+            width="300"
+            height="52"
+            alt="Sample SteamTag minimal SVG badge showing placeholder profile Example Player, online"
+          >
+        </div>
+      </div>
     </section>
 
-    <section id="negotiation" class="section">
+    <section id="negotiation" class="section section--wide">
       <h2>Accept Content Negotiation</h2>
       <p>
         <code>GET /v1/{username}</code> serves both JSON and SVG. The <code>Accept</code> header always takes priority over query parameters, and every response includes <code>Vary: Accept</code> so CDNs and browsers cache each format separately.
@@ -208,7 +268,7 @@
       </p>
     </section>
 
-    <section id="examples" class="section">
+    <section id="examples" class="section section--wide">
       <h2>Examples</h2>
       <p>Replace <code>gaben</code> with any public Steam vanity name or 17-digit SteamID64.</p>
 
@@ -289,24 +349,25 @@ const profile = await res.json();</code></pre>
           </tbody>
         </table>
       </div>
-      <div class="kv-grid">
-        <div class="kv-item">
-          <div class="kv-key">Edge CDN</div>
-          <div class="kv-val"><code>s-maxage=300, stale-while-revalidate=60</code></div>
+      <h3>Cache Layers</h3>
+      <dl class="cache-list">
+        <div class="cache-row">
+          <dt>Edge CDN</dt>
+          <dd><code>s-maxage=300, stale-while-revalidate=60</code> with <code>Vary: Accept</code> on <code>200 OK</code></dd>
         </div>
-        <div class="kv-item">
-          <div class="kv-key">Vanity Cache</div>
-          <div class="kv-val">In-memory 24h TTL + singleflight</div>
+        <div class="cache-row">
+          <dt>Vanity Cache</dt>
+          <dd>In-memory 24h TTL with singleflight deduplication</dd>
         </div>
-        <div class="kv-item">
-          <div class="kv-key">Profile Cache</div>
-          <div class="kv-val">In-memory 45s TTL + singleflight</div>
+        <div class="cache-row">
+          <dt>Profile Cache</dt>
+          <dd>In-memory 45s TTL with singleflight deduplication</dd>
         </div>
-        <div class="kv-item">
-          <div class="kv-key">Image Cache</div>
-          <div class="kv-val">Avatars 1h (512 KB max), posters 6h (1 MB max)</div>
+        <div class="cache-row">
+          <dt>Image Cache</dt>
+          <dd>Avatars 1h (512 KB max), game posters 6h (1 MB max)</dd>
         </div>
-      </div>
+      </dl>
     </section>
   </main>
 
@@ -328,6 +389,41 @@ const profile = await res.json();</code></pre>
         for (var i = 0; i < nodes.length; i++) {
           nodes[i].textContent = nodes[i].textContent.split(canonical).join(origin);
         }
+      }
+
+      var toggle = document.getElementById("theme-toggle");
+      var samples = document.querySelectorAll("[data-sample-dark][data-sample-light]");
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        var isLight = theme === "light";
+        if (toggle) {
+          var nextLabel = isLight ? "Switch to dark mode" : "Switch to light mode";
+          toggle.setAttribute("aria-label", nextLabel);
+          toggle.setAttribute("title", nextLabel);
+          toggle.setAttribute("aria-pressed", isLight ? "true" : "false");
+        }
+        for (var k = 0; k < samples.length; k++) {
+          var target = isLight
+            ? samples[k].getAttribute("data-sample-light")
+            : samples[k].getAttribute("data-sample-dark");
+          if (target) {
+            samples[k].setAttribute("src", target);
+          }
+        }
+      }
+
+      applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark");
+
+      if (toggle) {
+        toggle.addEventListener("click", function () {
+          var current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+          var next = current === "light" ? "dark" : "light";
+          applyTheme(next);
+          try {
+            window.localStorage.setItem("steamtag-theme", next);
+          } catch (err) {}
+        });
       }
 
       var statusEl = document.getElementById("copy-status");
