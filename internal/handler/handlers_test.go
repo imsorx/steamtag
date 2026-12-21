@@ -80,7 +80,6 @@ func doReq(mux *http.ServeMux, target, accept string) *httptest.ResponseRecorder
 func TestHandlers_HealthAllowlistAndCache(t *testing.T) {
 	mux, ms := newTestMux(t, []string{"gaben"})
 
-	// 1. Health check
 	rec := doReq(mux, "/health", "")
 	if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
 		t.Fatalf("GET /health = %d %q, want 200 ok", rec.Code, rec.Body.String())
@@ -89,7 +88,6 @@ func TestHandlers_HealthAllowlistAndCache(t *testing.T) {
 		t.Errorf("health Cache-Control = %q, want no-store", got)
 	}
 
-	// 2. Disallowed user (JSON) -> 403 JSON + Vary: Accept + no-store
 	rec = doReq(mux, "/v1/other", "application/json")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("GET /v1/other (json) = %d, want 403", rec.Code)
@@ -104,7 +102,6 @@ func TestHandlers_HealthAllowlistAndCache(t *testing.T) {
 		t.Errorf("Cache-Control = %q, want no-store", cc)
 	}
 
-	// 3. Disallowed user (SVG) -> 403 text/plain + Vary: Accept + no-store
 	rec = doReq(mux, "/v1/other", "image/svg+xml")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("GET /v1/other (svg) = %d, want 403", rec.Code)
@@ -119,7 +116,6 @@ func TestHandlers_HealthAllowlistAndCache(t *testing.T) {
 		t.Errorf("Cache-Control = %q, want no-store", cc)
 	}
 
-	// 4. Allowed user (no Accept) -> 200 JSON + Vary: Accept + Cache-Control
 	rec = doReq(mux, "/v1/gaben", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/gaben = %d, want 200", rec.Code)
@@ -141,7 +137,6 @@ func TestHandlers_HealthAllowlistAndCache(t *testing.T) {
 		t.Errorf("CurrentGame = %q, want Half-Life 2", gotProfile.CurrentGame)
 	}
 
-	// 5. Second request hits both vanity and profile caches
 	rec = doReq(mux, "/v1/gaben", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cached GET /v1/gaben = %d, want 200", rec.Code)

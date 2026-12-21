@@ -242,17 +242,14 @@ func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
 	}
 	renderer.coverBaseURL = srv.URL
 
-	// 1. Injected Content-Type must be rejected (no data: URI, no onload=)
 	if uri := renderer.fetchImageDataURI(context.Background(), srv.URL+"/injected-ct", maxAvatarBytes, avatarCacheTTL); uri != "" {
 		t.Errorf("expected injected Content-Type to be rejected, got %q", uri)
 	}
 
-	// 2. image/svg+xml avatar must be rejected (raster allowlist only)
 	if uri := renderer.fetchImageDataURI(context.Background(), srv.URL+"/svg-avatar", maxAvatarBytes, avatarCacheTTL); uri != "" {
 		t.Errorf("expected svg Content-Type to be rejected, got %q", uri)
 	}
 
-	// 3. Oversized image must be rejected and NOT cached
 	if uri := renderer.fetchImageDataURI(context.Background(), srv.URL+"/oversized", maxAvatarBytes, avatarCacheTTL); uri != "" {
 		t.Errorf("expected oversized image to be rejected, got len=%d", len(uri))
 	}
@@ -260,7 +257,6 @@ func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
 		t.Error("oversized image must not be cached")
 	}
 
-	// 4. XML 1.0 illegal control characters stripped before rendering
 	ctrlProfile := &steam.UserProfile{
 		SteamID:     "76561198000000000",
 		Username:    "ctrl",
@@ -281,7 +277,6 @@ func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
 		}
 	}
 
-	// 5. StatusHeadline > 22 runes shrinks to 14px AND keeps > 22 runes instead of cutting to 22
 	longGame := "Counter-Strike: Global Offensive"
 	longProfile := &steam.UserProfile{
 		SteamID:     "76561198000000000",
@@ -304,7 +299,6 @@ func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
 		t.Errorf("expected >22 runes preserved at 14px, got SVG without prefix: %s", longSVG)
 	}
 
-	// 6. Private profile with CurrentGame must show PRIVATE on shield (not game name)
 	privProfile := &steam.UserProfile{
 		SteamID:     "76561198000000000",
 		Username:    "priv",
@@ -327,7 +321,6 @@ func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
 		t.Errorf("shield missing PRIVATE for private profile: %s", shieldSVG)
 	}
 
-	// 7. card with show=level (status omitted) must NOT fetch cover art
 	lvl := 20
 	noStatusProfile := &steam.UserProfile{
 		SteamID:       "76561198000000000",

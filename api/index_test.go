@@ -29,7 +29,6 @@ func TestRestoreRewritePath(t *testing.T) {
 		t.Errorf("original request mutated: path=%q raw=%q", orig.URL.Path, orig.URL.RawQuery)
 	}
 
-	// /health with no extra query params
 	healthReq := httptest.NewRequest(http.MethodGet, "/api/index?__path=/health", nil)
 	got, err = restoreRewritePath(healthReq)
 	if err != nil {
@@ -39,7 +38,6 @@ func TestRestoreRewritePath(t *testing.T) {
 		t.Errorf("got %s?%s, want /health", got.URL.Path, got.URL.RawQuery)
 	}
 
-	// No __path returns original unchanged
 	plain := httptest.NewRequest(http.MethodGet, "/api/index?show=status", nil)
 	got, err = restoreRewritePath(plain)
 	if err != nil {
@@ -49,7 +47,6 @@ func TestRestoreRewritePath(t *testing.T) {
 		t.Errorf("expected original request pointer when __path absent")
 	}
 
-	// Unsafe __path values rejected
 	for _, bad := range []string{"http://evil.com", "//evil.com", "relative/path", "/v1/../etc/passwd"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/index?__path="+bad, nil)
 		if _, err := restoreRewritePath(req); err == nil {

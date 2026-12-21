@@ -26,7 +26,6 @@ func TestNewRootHandler_APIVsStatic(t *testing.T) {
 	}
 	root := newRootHandler(server.NewHandler(svc, renderer), dir)
 
-	// /v1/user/gaben hits API handler (404 from ServeMux, not static file server)
 	rec := httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/user/gaben", nil))
 	if rec.Code != http.StatusNotFound {
@@ -36,21 +35,18 @@ func TestNewRootHandler_APIVsStatic(t *testing.T) {
 		t.Errorf("expected API CORS header on /v1/user/gaben, got %q", acao)
 	}
 
-	// /health hits API handler (200 ok)
 	rec = httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
 		t.Errorf("GET /health = %d %q, want 200 ok", rec.Code, rec.Body.String())
 	}
 
-	// /missing.css returns 404 from static file server
 	rec = httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing.css", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("GET /missing.css = %d, want 404", rec.Code)
 	}
 
-	// / serves index.html
 	rec = httptest.NewRecorder()
 	root.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {

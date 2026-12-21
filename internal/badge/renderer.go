@@ -529,7 +529,7 @@ func (r *Renderer) fetchImageDataURI(ctx context.Context, imageURL string, maxBy
 			if _, ok := allowedRasterMIMEs[detected]; !ok {
 				return "", fmt.Errorf("disallowed image mime type")
 			}
-			// Never allow header injection or active SVG payloads disguised as raster headers.
+			// Reject image/* headers that failed the raster allowlist.
 			if strings.HasPrefix(mimeType, "image/") {
 				return "", fmt.Errorf("disallowed image mime type")
 			}

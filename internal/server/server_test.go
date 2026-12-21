@@ -38,7 +38,6 @@ func TestNewHandler_RoutesAndCORS(t *testing.T) {
 	}
 	h := NewHandler(svc, renderer)
 
-	// GET /health
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
@@ -48,7 +47,6 @@ func TestNewHandler_RoutesAndCORS(t *testing.T) {
 		t.Errorf("ACAO = %q, want *", got)
 	}
 
-	// GET /v1/gaben (JSON default)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/gaben", nil))
 	if rec.Code != http.StatusOK {
@@ -61,7 +59,6 @@ func TestNewHandler_RoutesAndCORS(t *testing.T) {
 		t.Errorf("Vary = %q, want Accept", vary)
 	}
 
-	// GET /v1/gaben (SVG via Accept)
 	req := httptest.NewRequest(http.MethodGet, "/v1/gaben", nil)
 	req.Header.Set("Accept", "image/svg+xml")
 	rec = httptest.NewRecorder()
@@ -76,7 +73,6 @@ func TestNewHandler_RoutesAndCORS(t *testing.T) {
 		t.Errorf("Vary = %q, want Accept", vary)
 	}
 
-	// OPTIONS /v1/gaben
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodOptions, "/v1/gaben", nil))
 	if rec.Code != http.StatusNoContent {
@@ -86,7 +82,6 @@ func TestNewHandler_RoutesAndCORS(t *testing.T) {
 		t.Errorf("ACAM = %q, want GET, OPTIONS", got)
 	}
 
-	// Removed routes return 404
 	for _, path := range []string{"/v1/user/gaben", "/v1/badge/gaben"} {
 		rec = httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
