@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"steamtag/internal/badge"
 	"steamtag/internal/steam"
@@ -335,5 +337,81 @@ func TestHandlers_ContentNegotiation(t *testing.T) {
 				t.Errorf("body missing %q: %s", tc.wantSubstr, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestParseIncludeParam_None(t *testing.T) {
+	opts, err := parseIncludeParam("none")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if opts.IncludeLevel || opts.IncludeGames || opts.IncludeRecent || opts.IncludeBans {
+		t.Fatalf("include=none got %+v, want all false", opts)
+	}
+
+	opts, err = parseIncludeParam("none,bans")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if opts.IncludeLevel || opts.IncludeGames || opts.IncludeRecent || !opts.IncludeBans {
+		t.Fatalf("include=none,bans got %+v, want only IncludeBans=true", opts)
+	}
+}
+
+type blockingSteam struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingSteam) ResolveSteamID(ctx context.Context, username string) (string, error) {
+	return "76561198000000000", nil
+}
+
+func (b *blockingSteam) GetUserProfile(ctx context.Context, username string, opts steam.FetchOptions) (*steam.UserProfile, error) {
+	select {
+	case <-b.started:
+	default:
+		close(b.started)
+	}
+	select {
+	case <-b.release:
+		return &steam.UserProfile{SteamID: "76561198000000000", DisplayName: "Shared", IsPublic: true}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestFetchProfile_CallerCancelDoesNotKillSharedSingleflight(t *testing.T) {
+	bs := &blockingSteam{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	svc := NewService(bs, nil)
+
+	ctxA, cancelA := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	var errB error
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, _ = svc.fetchProfile(ctxA, "76561198000000000", steam.FetchOptions{IncludeLevel: true})
+	}()
+
+	<-bs.started
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, errB = svc.fetchProfile(context.Background(), "76561198000000000", steam.FetchOptions{IncludeLevel: true})
+	}()
+
+	time.Sleep(15 * time.Millisecond)
+	cancelA()
+	time.Sleep(15 * time.Millisecond)
+	close(bs.release)
+	wg.Wait()
+
+	if errB != nil {
+		t.Fatalf("caller B failed due to caller A cancellation: %v", errB)
 	}
 }

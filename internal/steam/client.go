@@ -387,13 +387,25 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, dst any) error {
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUpstream, err)
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) && urlErr.Err != nil {
+			err = urlErr.Err
+		}
+		msg := err.Error()
+		if c.apiKey != "" {
+			msg = strings.ReplaceAll(msg, c.apiKey, "[REDACTED]")
+		}
+		return fmt.Errorf("%w: %s", ErrUpstream, msg)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("%w: status %d: %s", ErrUpstream, resp.StatusCode, strings.TrimSpace(string(body)))
+		text := strings.TrimSpace(string(body))
+		if c.apiKey != "" {
+			text = strings.ReplaceAll(text, c.apiKey, "[REDACTED]")
+		}
+		return fmt.Errorf("%w: status %d: %s", ErrUpstream, resp.StatusCode, text)
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(dst); err != nil {

@@ -163,7 +163,7 @@ func parseIncludeParam(raw string) (steam.FetchOptions, error) {
 		case "bans":
 			opts.IncludeBans = true
 		case "none":
-			// Allow explicitly requesting no optional endpoints.
+			opts.IncludeLevel = false
 		default:
 			return steam.FetchOptions{}, fmt.Errorf("unknown include value %q", token)
 		}

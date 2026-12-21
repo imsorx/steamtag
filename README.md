@@ -124,7 +124,7 @@ Error bodies match the negotiated format (`application/json` for JSON requests a
 | :--- | :--- | :--- | :--- |
 | `STEAM_API_KEY` | Yes | None | Get one at `https://steamcommunity.com/dev/apikey` |
 | `PORT` | No | `8080` | HTTP listen port for local standalone server |
-| `ALLOWED_USERS` | No | Unset (allow all) | Comma-separated vanity names or SteamID64s |
+| `ALLOWED_USERS` | No | Unset (allow all) | Comma-separated allowlist; include vanity names alongside SteamID64s to avoid uncached `ResolveVanityURL` quota usage |
 
 `internal/config` reads environment variables directly via `os.Getenv` and does not auto-load `.env` files. Copy `.env.example` to `.env` if convenient, then source it before starting.
 

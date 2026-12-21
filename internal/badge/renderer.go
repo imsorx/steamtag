@@ -46,6 +46,14 @@ const (
 var (
 	hexColorRe = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
 	appIDRe    = regexp.MustCompile(`^\d{1,12}$`)
+
+	allowedRasterMIMEs = map[string]struct{}{
+		"image/jpeg": {},
+		"image/png":  {},
+		"image/gif":  {},
+		"image/webp": {},
+		"image/avif": {},
+	}
 )
 
 // Theme defines the WCAG-verified color palette for an SVG badge.
@@ -315,16 +323,17 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 		theme.Accent = "#" + strings.ToLower(opts.Accent)
 	}
 
-	displayName := profile.DisplayName
+	displayName := stripXMLControlChars(profile.DisplayName)
 	if displayName == "" {
-		displayName = profile.Username
+		displayName = stripXMLControlChars(profile.Username)
 	}
 	if displayName == "" {
-		displayName = profile.SteamID
+		displayName = stripXMLControlChars(profile.SteamID)
 	}
 
 	isInGame := profile.IsPublic && profile.CurrentGame != ""
 	statusTag, statusText, statusColor, statusTextColor := formatStatus(profile, theme)
+	statusText = stripXMLControlChars(statusText)
 	if !profile.IsPublic {
 		statusTag = "PRIVATE"
 		statusText = "Private Profile"
@@ -339,7 +348,7 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 	}
 
 	var coverURI template.URL
-	if opts.Style == StyleCard && isInGame && appIDRe.MatchString(profile.CurrentGameID) {
+	if opts.Style == StyleCard && opts.Show["status"] && isInGame && appIDRe.MatchString(profile.CurrentGameID) {
 		coverURL := fmt.Sprintf("%s/%s/library_600x900.jpg", strings.TrimRight(r.coverBaseURL, "/"), profile.CurrentGameID)
 		coverURI = r.fetchImageDataURI(ctx, coverURL, maxCoverBytes, coverCacheTTL)
 	}
@@ -358,10 +367,10 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 	subtitle := ""
 	if !profile.IsPublic {
 		subtitle = "private profile"
-	} else if handle := strings.TrimSpace(profile.Username); handle != "" && !steam.IsSteamID64(handle) {
+	} else if handle := stripXMLControlChars(strings.TrimSpace(profile.Username)); handle != "" && !steam.IsSteamID64(handle) {
 		subtitle = "id/" + truncate(handle, 20)
 	} else if profile.Country != "" {
-		subtitle = strings.ToUpper(profile.Country)
+		subtitle = stripXMLControlChars(strings.ToUpper(profile.Country))
 	}
 
 	displayNameY := 35
@@ -369,10 +378,12 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 		displayNameY = 44
 	}
 
-	statusHeadline := statusHeadlineFor(profile, statusTag)
+	statusHeadline := stripXMLControlChars(statusHeadlineFor(profile, statusTag))
 	headlineSize := 18
+	headlineMax := 22
 	if utf8.RuneCountInString(statusHeadline) > 22 {
 		headlineSize = 14
+		headlineMax = 29
 	}
 
 	rightKicker := "STATUS"
@@ -390,19 +401,20 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 		minimalTextX = 52
 	}
 
+	cleanGame := stripXMLControlChars(profile.CurrentGame)
 	minimalStatusX := minimalTextX + 11
 	if isInGame {
 		minimalStatusX = minimalTextX + 17
 	}
 	minimalRightText := statusText
 	if isInGame {
-		minimalRightText = truncate(profile.CurrentGame, 24)
+		minimalRightText = truncate(cleanGame, 24)
 	} else {
 		minimalRightText = statusTag
 	}
 
-	label := strings.ToUpper(truncate(opts.Label, 18))
-	shieldRight := buildShieldRight(profile, opts, statusTag)
+	label := strings.ToUpper(truncate(stripXMLControlChars(opts.Label), 18))
+	shieldRight := buildShieldRight(profile, opts, statusTag, isInGame, cleanGame)
 	leftW := maxInt(68, 10+12+6+int(math.Ceil(float64(utf8.RuneCountInString(label))*6.5))+10)
 	indicatorSpace := 11
 	if isInGame {
@@ -415,7 +427,7 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 
 	aria := fmt.Sprintf("%s Steam profile", displayName)
 	if isInGame {
-		aria = fmt.Sprintf("%s playing %s on Steam", displayName, profile.CurrentGame)
+		aria = fmt.Sprintf("%s playing %s on Steam", displayName, cleanGame)
 	}
 	if showLevel {
 		aria += fmt.Sprintf(", Level %s", levelText)
@@ -436,7 +448,7 @@ func (r *Renderer) Render(ctx context.Context, profile *steam.UserProfile, opts 
 		ShowStatus:       opts.Show["status"],
 		StatusTag:        statusTag,
 		StatusText:       truncate(statusText, 36),
-		StatusHeadline:   truncate(statusHeadline, 22),
+		StatusHeadline:   truncate(statusHeadline, headlineMax),
 		HeadlineSize:     headlineSize,
 		StatusColor:      statusColor,
 		StatusTextColor:  statusTextColor,
@@ -489,7 +501,7 @@ func (r *Renderer) fetchImageDataURI(ctx context.Context, imageURL string, maxBy
 			return cached, nil
 		}
 
-		reqCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		reqCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancel()
 
 		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, imageURL, nil)
@@ -506,17 +518,20 @@ func (r *Renderer) fetchImageDataURI(ctx context.Context, imageURL string, maxBy
 			return "", fmt.Errorf("image status %d", resp.StatusCode)
 		}
 
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes))
-		if err != nil || len(raw) == 0 {
-			return "", fmt.Errorf("empty image body")
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+		if err != nil || len(raw) == 0 || int64(len(raw)) > maxBytes {
+			return "", fmt.Errorf("invalid or oversized image body")
 		}
 
-		mimeType := strings.Split(resp.Header.Get("Content-Type"), ";")[0]
-		mimeType = strings.TrimSpace(mimeType)
-		if !strings.HasPrefix(mimeType, "image/") {
-			detected := http.DetectContentType(raw)
-			if !strings.HasPrefix(detected, "image/") {
-				return "", fmt.Errorf("non-image body")
+		mimeType := strings.ToLower(strings.TrimSpace(strings.Split(resp.Header.Get("Content-Type"), ";")[0]))
+		if _, ok := allowedRasterMIMEs[mimeType]; !ok {
+			detected := strings.ToLower(strings.TrimSpace(strings.Split(http.DetectContentType(raw), ";")[0]))
+			if _, ok := allowedRasterMIMEs[detected]; !ok {
+				return "", fmt.Errorf("disallowed image mime type")
+			}
+			// Never allow header injection or active SVG payloads disguised as raster headers.
+			if strings.HasPrefix(mimeType, "image/") {
+				return "", fmt.Errorf("disallowed image mime type")
 			}
 			mimeType = detected
 		}
@@ -602,11 +617,13 @@ func buildMetrics(p *steam.UserProfile, opts Options) []metricItem {
 	return items
 }
 
-func buildShieldRight(p *steam.UserProfile, opts Options, statusText string) string {
+func buildShieldRight(p *steam.UserProfile, opts Options, statusText string, isInGame bool, cleanGame string) string {
 	var parts []string
 	if opts.Show["status"] {
-		if p.CurrentGame != "" {
-			parts = append(parts, truncate(p.CurrentGame, 22))
+		if !p.IsPublic {
+			parts = append(parts, "PRIVATE")
+		} else if isInGame {
+			parts = append(parts, truncate(cleanGame, 22))
 		} else {
 			parts = append(parts, statusText)
 		}
@@ -615,9 +632,21 @@ func buildShieldRight(p *steam.UserProfile, opts Options, statusText string) str
 		parts = append(parts, fmt.Sprintf("Lv %d", *p.Level))
 	}
 	if len(parts) == 0 {
-		return truncate(p.DisplayName, 20)
+		return truncate(stripXMLControlChars(p.DisplayName), 20)
 	}
 	return strings.Join(parts, " · ")
+}
+
+func stripXMLControlChars(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' {
+			return -1
+		}
+		if r == 0xFFFE || r == 0xFFFF {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 func formatIntCommas(n int) string {
