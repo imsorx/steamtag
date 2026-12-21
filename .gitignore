@@ -1,0 +1,17 @@
+# Binaries & build artifacts
+/steamtag
+*.exe
+*.test
+*.out
+
+# Environment variables
+.env
+.env.local
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Local planning notes
+PLAN.md
