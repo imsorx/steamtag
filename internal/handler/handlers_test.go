@@ -233,6 +233,22 @@ func TestHandlers_ContentNegotiation(t *testing.T) {
 			wantSubstr: "Half-Life 2",
 		},
 		{
+			name:       "q=NaN ignored so valid svg weight wins",
+			target:     "/v1/gaben",
+			accept:     "application/json;q=NaN, image/svg+xml;q=0.5",
+			wantStatus: http.StatusOK,
+			wantCT:     "image/svg+xml",
+			wantSubstr: "Half-Life 2",
+		},
+		{
+			name:       "q=NaN on svg ignored and falls back to json",
+			target:     "/v1/gaben",
+			accept:     "image/svg+xml;q=NaN",
+			wantStatus: http.StatusOK,
+			wantCT:     "application/json",
+			wantSubstr: `"Half-Life 2"`,
+		},
+		{
 			name:       "multi-param media range defaults to json",
 			target:     "/v1/gaben",
 			accept:     "text/html;level=1;q=0.9",

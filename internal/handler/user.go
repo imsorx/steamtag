@@ -118,7 +118,7 @@ func parseAcceptPreferences(header string) (jsonQ float64, hasJSON bool, svgQ fl
 				continue
 			}
 			parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
-			if err != nil || parsed <= 0 || parsed > 1 {
+			if err != nil || !(parsed > 0 && parsed <= 1) {
 				valid = false
 				break
 			}
