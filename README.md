@@ -187,6 +187,9 @@ steamtag/
 │   └── server/
 │       ├── main.go               # Standalone local server (public/ + API routes)
 │       └── main_test.go
+├── pkg/
+│   └── app/
+│       └── app.go                # Public wiring entrypoint (for Vercel handler/api wrapper)
 ├── internal/
 │   ├── config/
 │   │   ├── config.go             # Shared env loading & validation

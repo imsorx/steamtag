@@ -7,11 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"steamtag/internal/badge"
-	"steamtag/internal/config"
-	"steamtag/internal/handler"
-	"steamtag/internal/server"
-	"steamtag/internal/steam"
+	"steamtag/pkg/app"
 )
 
 var (
@@ -22,19 +18,7 @@ var (
 
 func initHandler() {
 	initOnce.Do(func() {
-		cfg, err := config.Load()
-		if err != nil {
-			initErr = err
-			return
-		}
-		renderer, err := badge.NewRenderer(nil)
-		if err != nil {
-			initErr = fmt.Errorf("init badge renderer: %w", err)
-			return
-		}
-		steamClient := steam.NewClient(cfg.SteamAPIKey)
-		svc := handler.NewService(steamClient, cfg.AllowedUsers)
-		apiHandler = server.NewHandler(svc, renderer)
+		apiHandler, initErr = app.NewHandler()
 	})
 }
 
