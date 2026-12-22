@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SteamTag API Reference</title>
   <meta name="description" content="SteamTag serves normalized Steam profile JSON and self-contained SVG badges from a single endpoint using HTTP Accept content negotiation.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./styles.css">
   <script>
     (function () {
@@ -26,7 +27,7 @@
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#top">SteamTag<span class="brand-sep" aria-hidden="true">/</span><span class="brand-sub">Docs</span></a>
+      <a class="brand" href="#top"><svg class="brand-mark" width="21" height="15" viewBox="0 0 7 5" shape-rendering="crispEdges" aria-hidden="true"><g class="brand-mark-s"><rect x="0" y="0" width="3" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></g><g class="brand-mark-t"><rect x="4" y="0" width="3" height="1"/><rect x="5" y="1" width="1" height="4"/></g></svg>SteamTag<span class="brand-sep" aria-hidden="true">/</span><span class="brand-sub">Docs</span></a>
       <div class="header-controls">
         <nav class="nav" aria-label="Documentation sections">
           <a href="#endpoints">Endpoints</a>
@@ -77,7 +78,7 @@
     <section id="endpoints" class="section">
       <h2>Endpoints</h2>
       <p>
-        Static docs are served directly from Vercel's CDN at <code>/</code> without invoking the Go function. Dynamic profile lookups and health checks run on <code>/v1/{username}</code> and <code>/health</code>.
+        Profile lookups and health checks run on <code>/v1/{username}</code> and <code>/health</code>.
       </p>
       <div class="table-scroll">
         <table>
@@ -89,11 +90,6 @@
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td><span class="method">GET</span><code>/</code></td>
-              <td>Static HTML/CSS documentation page (<code>text/html</code>)</td>
-              <td>CDN static default</td>
-            </tr>
             <tr>
               <td><span class="method">GET</span><code>/health</code></td>
               <td><code>200 OK</code> plain text body <code>ok</code></td>

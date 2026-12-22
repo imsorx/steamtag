@@ -119,6 +119,21 @@ button:disabled {
   letter-spacing: -0.01em;
 }
 
+.brand-mark {
+  display: block;
+  width: 21px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.brand-mark-s {
+  fill: var(--text);
+}
+
+.brand-mark-t {
+  fill: var(--accent);
+}
+
 .brand-sep {
   color: var(--text-muted);
   font-weight: 400;
