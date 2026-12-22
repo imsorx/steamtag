@@ -209,3 +209,137 @@ func TestRenderer_CardSharpSplitAndAnimations(t *testing.T) {
 		t.Errorf("offline card SVG should not render in-game equalizer bars")
 	}
 }
+
+func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
+	var coverCalls int
+	oversized := make([]byte, maxAvatarBytes+16)
+	copy(oversized, []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/injected-ct":
+			w.Header().Set("Content-Type", `image/png" onload="alert(1)`)
+			_, _ = w.Write([]byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A})
+		case "/svg-avatar":
+			w.Header().Set("Content-Type", "image/svg+xml")
+			_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`))
+		case "/oversized":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(oversized)
+		case "/2073850/library_600x900.jpg":
+			coverCalls++
+			w.Header().Set("Content-Type", "image/jpeg")
+			_, _ = w.Write([]byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	renderer, err := NewRenderer(srv.Client())
+	if err != nil {
+		t.Fatalf("NewRenderer failed: %v", err)
+	}
+	renderer.coverBaseURL = srv.URL
+
+	if uri := renderer.fetchImageDataURI(context.Background(), srv.URL+"/injected-ct", maxAvatarBytes, avatarCacheTTL); uri != "" {
+		t.Errorf("expected injected Content-Type to be rejected, got %q", uri)
+	}
+
+	if uri := renderer.fetchImageDataURI(context.Background(), srv.URL+"/svg-avatar", maxAvatarBytes, avatarCacheTTL); uri != "" {
+		t.Errorf("expected svg Content-Type to be rejected, got %q", uri)
+	}
+
+	if uri := renderer.fetchImageDataURI(context.Background(), srv.URL+"/oversized", maxAvatarBytes, avatarCacheTTL); uri != "" {
+		t.Errorf("expected oversized image to be rejected, got len=%d", len(uri))
+	}
+	if _, ok := renderer.imageCache.Get(srv.URL + "/oversized"); ok {
+		t.Error("oversized image must not be cached")
+	}
+
+	ctrlProfile := &steam.UserProfile{
+		SteamID:     "76561198000000000",
+		Username:    "ctrl",
+		DisplayName: "Bad\x00\x07\x0BName",
+		CurrentGame: "Game\x1FTitle",
+		Status:      "online",
+		StatusCode:  1,
+		IsPublic:    true,
+	}
+	cardOpts, _ := ParseOptions(url.Values{"style": {StyleCard}})
+	cardSVG, err := renderer.Render(context.Background(), ctrlProfile, cardOpts)
+	if err != nil {
+		t.Fatalf("Render(ctrl) error: %v", err)
+	}
+	for _, r := range []rune(string(cardSVG)) {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' {
+			t.Fatalf("SVG contains illegal XML 1.0 control character: 0x%02x", r)
+		}
+	}
+
+	longGame := "Counter-Strike: Global Offensive"
+	longProfile := &steam.UserProfile{
+		SteamID:     "76561198000000000",
+		Username:    "long",
+		DisplayName: "LongPlayer",
+		CurrentGame: longGame,
+		Status:      "online",
+		StatusCode:  1,
+		IsPublic:    true,
+	}
+	longSVGBytes, err := renderer.Render(context.Background(), longProfile, cardOpts)
+	if err != nil {
+		t.Fatalf("Render(long) error: %v", err)
+	}
+	longSVG := string(longSVGBytes)
+	if !strings.Contains(longSVG, `font-size="14"`) {
+		t.Errorf("expected 14px headline for long game name")
+	}
+	if !strings.Contains(longSVG, "Counter-Strike: Global Off") {
+		t.Errorf("expected >22 runes preserved at 14px, got SVG without prefix: %s", longSVG)
+	}
+
+	privProfile := &steam.UserProfile{
+		SteamID:     "76561198000000000",
+		Username:    "priv",
+		DisplayName: "SecretUser",
+		CurrentGame: "SecretGame",
+		Status:      "online",
+		StatusCode:  1,
+		IsPublic:    false,
+	}
+	shieldOpts, _ := ParseOptions(url.Values{"style": {StyleShield}})
+	shieldSVGBytes, err := renderer.Render(context.Background(), privProfile, shieldOpts)
+	if err != nil {
+		t.Fatalf("Render(priv shield) error: %v", err)
+	}
+	shieldSVG := string(shieldSVGBytes)
+	if strings.Contains(shieldSVG, "SecretGame") {
+		t.Errorf("shield leaked CurrentGame for private profile: %s", shieldSVG)
+	}
+	if !strings.Contains(shieldSVG, "PRIVATE") {
+		t.Errorf("shield missing PRIVATE for private profile: %s", shieldSVG)
+	}
+
+	lvl := 20
+	noStatusProfile := &steam.UserProfile{
+		SteamID:       "76561198000000000",
+		Username:      "sorx",
+		DisplayName:   "SORX",
+		CurrentGame:   "THE FINALS",
+		CurrentGameID: "2073850",
+		Level:         &lvl,
+		IsPublic:      true,
+	}
+	levelOnlyOpts, _ := ParseOptions(url.Values{"style": {StyleCard}, "show": {"level"}})
+	noStatusSVG, err := renderer.Render(context.Background(), noStatusProfile, levelOnlyOpts)
+	if err != nil {
+		t.Fatalf("Render(level only) error: %v", err)
+	}
+	if coverCalls != 0 {
+		t.Errorf("expected 0 cover fetches when status is hidden, got %d", coverCalls)
+	}
+	if strings.Contains(string(noStatusSVG), "data:image/jpeg;base64,") {
+		t.Error("expected no cover image when status is hidden")
+	}
+}

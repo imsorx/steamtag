@@ -47,8 +47,6 @@ type UserProfile struct {
 	FetchedAt          time.Time    `json:"fetched_at"`
 }
 
-// Raw Steam Web API response structs.
-
 type resolveVanityResponse struct {
 	Response struct {
 		SteamID string `json:"steamid"`

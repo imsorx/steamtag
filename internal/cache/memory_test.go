@@ -84,3 +84,91 @@ func TestSingleflightGroup(t *testing.T) {
 		}
 	}
 }
+
+func TestSingleflightGroup_PanicDoesNotDeadlock(t *testing.T) {
+	var g Group[int]
+	panicked := false
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				panicked = true
+			}
+		}()
+		_, _ = g.Do("panic-key", func() (int, error) {
+			panic("boom")
+		})
+	}()
+	if !panicked {
+		t.Fatal("expected panic to propagate to caller")
+	}
+
+	done := make(chan int, 1)
+	go func() {
+		v, err := g.Do("panic-key", func() (int, error) {
+			return 99, nil
+		})
+		if err != nil {
+			t.Errorf("unexpected error after panic recovery: %v", err)
+		}
+		done <- v
+	}()
+
+	select {
+	case v := <-done:
+		if v != 99 {
+			t.Fatalf("got %d, want 99", v)
+		}
+	case <-time.After(1 * time.Second):
+		t.Fatal("subsequent Do deadlocked after panic")
+	}
+}
+
+func TestSingleflightGroup_WaiterPanicPropagates(t *testing.T) {
+	var g Group[int]
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var waiterPanicked atomic.Bool
+	var wg sync.WaitGroup
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				waiterPanicked.Store(true)
+			}
+		}()
+		_, _ = g.Do("shared-panic", func() (int, error) {
+			close(started)
+			<-release
+			panic("kaboom")
+		})
+	}()
+
+	<-started
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				// Expected or error; wait must not deadlock.
+			}
+		}()
+		_, _ = g.Do("shared-panic", func() (int, error) {
+			return 1, nil
+		})
+	}()
+
+	time.Sleep(15 * time.Millisecond)
+	close(release)
+	wg.Wait()
+
+	if !waiterPanicked.Load() {
+		t.Fatal("expected leader panic to propagate")
+	}
+
+	v, err := g.Do("shared-panic", func() (int, error) { return 7, nil })
+	if err != nil || v != 7 {
+		t.Fatalf("after panic got (%d, %v), want (7, nil)", v, err)
+	}
+}

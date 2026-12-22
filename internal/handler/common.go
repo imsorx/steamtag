@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -14,9 +15,10 @@ import (
 )
 
 const (
-	vanityCacheTTL  = 24 * time.Hour
-	profileCacheTTL = 45 * time.Second
-	cdnCacheHeader  = "public, s-maxage=300, stale-while-revalidate=60"
+	vanityCacheTTL      = 24 * time.Hour
+	profileCacheTTL     = 45 * time.Second
+	sharedLookupTimeout = 6 * time.Second
+	cdnCacheHeader      = "public, s-maxage=300, stale-while-revalidate=60"
 )
 
 // SteamService defines the Steam operations required by HTTP handlers.
@@ -90,7 +92,9 @@ func (s *Service) fetchProfile(ctx context.Context, username string, opts steam.
 				if cachedID, ok := s.vanityCache.Get(key); ok {
 					return cachedID, nil
 				}
-				id, err := s.steam.ResolveSteamID(ctx, username)
+				sharedCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sharedLookupTimeout)
+				defer cancel()
+				id, err := s.steam.ResolveSteamID(sharedCtx, username)
 				if err != nil {
 					return "", err
 				}
@@ -119,7 +123,9 @@ func (s *Service) fetchProfile(ctx context.Context, username string, opts steam.
 		if cached, ok := s.profileCache.Get(cacheKey); ok {
 			return cached, nil
 		}
-		p, err := s.steam.GetUserProfile(ctx, steamID, opts)
+		sharedCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sharedLookupTimeout)
+		defer cancel()
+		p, err := s.steam.GetUserProfile(sharedCtx, steamID, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -166,6 +172,7 @@ func mapError(err error) (int, string) {
 	case errors.Is(err, steam.ErrNotFound):
 		return http.StatusNotFound, "steam user not found"
 	default:
+		log.Printf("upstream error: %v", err)
 		return http.StatusBadGateway, "upstream steam api error"
 	}
 }

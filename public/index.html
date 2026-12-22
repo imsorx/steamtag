@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SteamTag API Reference</title>
+  <meta name="description" content="SteamTag serves normalized Steam profile JSON and self-contained SVG badges from a single endpoint using HTTP Accept content negotiation.">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        var saved = window.localStorage.getItem("steamtag-theme");
+        if (saved === "light" || saved === "dark") {
+          theme = saved;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+          theme = "light";
+        }
+      } catch (err) {}
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to documentation</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">SteamTag<span class="brand-sep" aria-hidden="true">/</span><span class="brand-sub">Docs</span></a>
+      <div class="header-controls">
+        <nav class="nav" aria-label="Documentation sections">
+          <a href="#endpoints">Endpoints</a>
+          <a href="#negotiation">Negotiation</a>
+          <a href="#params">Params</a>
+          <a href="#examples">Examples</a>
+          <a href="#errors">Errors</a>
+        </nav>
+        <button id="theme-toggle" class="theme-btn" type="button" aria-label="Switch to light mode" aria-pressed="false" title="Switch to light mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section id="top" class="hero">
+      <div>
+        <h1>SteamTag</h1>
+        <p class="lead">
+          Zero-dependency Go service that turns a Steam vanity name or 17-digit SteamID64 into normalized profile JSON or a sharp-edged SVG badge from one resource endpoint.
+        </p>
+        <div class="base-url-bar">
+          <span class="base-url-label">Base URL</span>
+          <code class="base-url-value" data-base-url>https://steamtag.sorx.space</code>
+        </div>
+      </div>
+      <figure class="hero-preview">
+        <img
+          data-sample-dark="./sample-card.svg"
+          data-sample-light="./sample-card-light.svg"
+          src="./sample-card.svg"
+          width="460"
+          height="150"
+          fetchpriority="high"
+          alt="Sample SteamTag card SVG badge showing placeholder profile Example Player, online, level 42"
+        >
+        <figcaption class="preview-caption">Static sample output (placeholder profile, zero API calls).</figcaption>
+      </figure>
+    </section>
+
+    <section id="endpoints" class="section">
+      <h2>Endpoints</h2>
+      <p>
+        Static docs are served directly from Vercel's CDN at <code>/</code> without invoking the Go function. Dynamic profile lookups and health checks run on <code>/v1/{username}</code> and <code>/health</code>.
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Route</th>
+              <th>Response</th>
+              <th>Cache-Control</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="method">GET</span><code>/</code></td>
+              <td>Static HTML/CSS documentation page (<code>text/html</code>)</td>
+              <td>CDN static default</td>
+            </tr>
+            <tr>
+              <td><span class="method">GET</span><code>/health</code></td>
+              <td><code>200 OK</code> plain text body <code>ok</code></td>
+              <td><code>no-store</code></td>
+            </tr>
+            <tr>
+              <td><span class="method">GET</span><code>/v1/{username}</code></td>
+              <td><code>application/json</code> or <code>image/svg+xml</code>, always sets <code>Vary: Accept</code></td>
+              <td><code>public, s-maxage=300, stale-while-revalidate=60</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note-line">
+        <code>{username}</code> accepts a Steam vanity URL name (2 to 64 alphanumeric, <code>_</code>, or <code>-</code> characters) or a 17-digit SteamID64.
+      </p>
+      <div class="sample-strip" aria-label="Sample shield and minimal SVG badges">
+        <div class="sample-item">
+          <span class="sample-label">style=shield</span>
+          <img
+            data-sample-dark="./sample-shield.svg"
+            data-sample-light="./sample-shield-light.svg"
+            src="./sample-shield.svg"
+            width="193"
+            height="22"
+            alt="Sample SteamTag shield SVG badge showing online and level 42"
+          >
+        </div>
+        <div class="sample-item">
+          <span class="sample-label">style=minimal</span>
+          <img
+            data-sample-dark="./sample-minimal.svg"
+            data-sample-light="./sample-minimal-light.svg"
+            src="./sample-minimal.svg"
+            width="300"
+            height="52"
+            alt="Sample SteamTag minimal SVG badge showing placeholder profile Example Player, online"
+          >
+        </div>
+      </div>
+    </section>
+
+    <section id="negotiation" class="section section--wide">
+      <h2>Accept Content Negotiation</h2>
+      <p>
+        <code>GET /v1/{username}</code> serves both JSON and SVG. The <code>Accept</code> header always takes priority over query parameters, and every response includes <code>Vary: Accept</code> so CDNs and browsers cache each format separately.
+      </p>
+      <ol class="rules-list">
+        <li>Explicit <code>application/json</code> or <code>image/svg+xml</code> (with <code>q &gt; 0</code>) wins over query params. If both are present, higher <code>q</code> wins (tie breaks to JSON). Irrelevant params for the other format are ignored.</li>
+        <li>When <code>Accept</code> is missing or ambiguous (<code>*/*</code>, <code>text/html</code>, or <code>image/*</code> without explicit <code>image/svg+xml</code>), an explicit <code>badge=false</code> forces JSON, <code>badge=true</code> forces SVG, and otherwise any badge styling param triggers SVG.</li>
+        <li>With no explicit <code>Accept</code> and no badge params, JSON is the default.</li>
+      </ol>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Client / Request</th>
+              <th>Accept Header</th>
+              <th>Selected Format</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>fetch</code> / HTTP client</td>
+              <td><code>application/json</code></td>
+              <td>JSON (even with badge params)</td>
+            </tr>
+            <tr>
+              <td>Explicit SVG request</td>
+              <td><code>image/svg+xml</code></td>
+              <td>SVG (even with <code>include</code>)</td>
+            </tr>
+            <tr>
+              <td>Browser <code>&lt;img&gt;</code> tag</td>
+              <td><code>image/avif,image/webp,...,image/svg+xml,*/*</code></td>
+              <td>SVG automatically</td>
+            </tr>
+            <tr>
+              <td><code>curl</code> or browser address bar</td>
+              <td><code>*/*</code> or <code>text/html,...</code> (no badge params)</td>
+              <td>JSON</td>
+            </tr>
+            <tr>
+              <td>Fallback with <code>?badge=true</code> or <code>?theme=steam</code></td>
+              <td><code>*/*</code> or missing</td>
+              <td>SVG</td>
+            </tr>
+            <tr>
+              <td>Fallback with <code>?badge=false&amp;style=shield</code></td>
+              <td><code>*/*</code> or missing</td>
+              <td>JSON</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="params" class="section">
+      <h2>Query Parameters</h2>
+
+      <h3>JSON Mode</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Param</th>
+              <th>Allowed Values</th>
+              <th>Default</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>include</code></td>
+              <td>Comma-separated: <code>games</code>, <code>recent</code>, <code>bans</code>, <code>none</code></td>
+              <td><code>games</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>SVG Badge Mode</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Param</th>
+              <th>Allowed Values</th>
+              <th>Default</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>badge</code></td>
+              <td><code>true</code>, <code>false</code> (fallback format selector only)</td>
+              <td>Unset</td>
+            </tr>
+            <tr>
+              <td><code>style</code></td>
+              <td><code>card</code>, <code>shield</code>, <code>minimal</code></td>
+              <td><code>card</code></td>
+            </tr>
+            <tr>
+              <td><code>theme</code></td>
+              <td><code>dark</code>, <code>light</code>, <code>steam</code></td>
+              <td><code>dark</code></td>
+            </tr>
+            <tr>
+              <td><code>bg</code></td>
+              <td><code>grid</code>, <code>none</code></td>
+              <td><code>grid</code></td>
+            </tr>
+            <tr>
+              <td><code>show</code></td>
+              <td>Comma-separated: <code>status</code>, <code>level</code>, <code>games</code>, <code>recent</code>, <code>avatar</code></td>
+              <td>Per style (below)</td>
+            </tr>
+            <tr>
+              <td><code>accent</code></td>
+              <td>6-character hex color without <code>#</code> (e.g. <code>66c0f4</code>)</td>
+              <td>Theme default</td>
+            </tr>
+            <tr>
+              <td><code>label</code></td>
+              <td>Custom left-side label for <code>shield</code> style</td>
+              <td><code>Steam</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note-line">
+        Default <code>show</code> fields: <code>card</code> uses <code>status,level,games,recent,avatar</code>; <code>shield</code> uses <code>status,level</code>; <code>minimal</code> uses <code>status,avatar</code>.
+      </p>
+    </section>
+
+    <section id="examples" class="section section--wide">
+      <h2>Examples</h2>
+      <p>Replace <code>gaben</code> with any public Steam vanity name or 17-digit SteamID64.</p>
+
+      <div class="example">
+        <div class="example-head">
+          <span class="example-label">curl (JSON)</span>
+          <button class="copy-btn" type="button" aria-label="Copy curl JSON example">Copy</button>
+        </div>
+        <pre><code data-example>curl -H "Accept: application/json" "https://steamtag.sorx.space/v1/gaben?include=games,recent"</code></pre>
+      </div>
+
+      <div class="example">
+        <div class="example-head">
+          <span class="example-label">curl (SVG)</span>
+          <button class="copy-btn" type="button" aria-label="Copy curl SVG example">Copy</button>
+        </div>
+        <pre><code data-example>curl -H "Accept: image/svg+xml" "https://steamtag.sorx.space/v1/gaben?style=card&amp;theme=steam" -o badge.svg</code></pre>
+      </div>
+
+      <div class="example">
+        <div class="example-head">
+          <span class="example-label">fetch (JavaScript / TypeScript)</span>
+          <button class="copy-btn" type="button" aria-label="Copy fetch example">Copy</button>
+        </div>
+        <pre><code data-example>const res = await fetch("https://steamtag.sorx.space/v1/gaben?include=games,recent", {
+  headers: { Accept: "application/json" },
+});
+const profile = await res.json();</code></pre>
+      </div>
+
+      <div class="example">
+        <div class="example-head">
+          <span class="example-label">Markdown README Embed</span>
+          <button class="copy-btn" type="button" aria-label="Copy Markdown embed example">Copy</button>
+        </div>
+        <pre><code data-example>![Steam Profile](https://steamtag.sorx.space/v1/gaben?badge=true&amp;style=card&amp;theme=steam)</code></pre>
+      </div>
+
+      <div class="example">
+        <div class="example-head">
+          <span class="example-label">HTML Image Embed</span>
+          <button class="copy-btn" type="button" aria-label="Copy HTML img embed example">Copy</button>
+        </div>
+        <pre><code data-example>&lt;img src="https://steamtag.sorx.space/v1/gaben?style=shield&amp;theme=steam" alt="Steam Profile"&gt;</code></pre>
+      </div>
+    </section>
+
+    <section id="errors" class="section">
+      <h2>Errors &amp; Caching</h2>
+      <p>
+        Errors return <code>Cache-Control: no-store</code> and <code>Vary: Accept</code> on <code>/v1/{username}</code>. Error bodies match the negotiated format: JSON <code>{"error":"..."}</code> for JSON requests (and invalid <code>badge</code> fallback values), or <code>text/plain</code> for SVG requests.
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>400 Bad Request</code></td>
+              <td>Invalid username format or query parameter (<code>include</code>, <code>badge</code>, <code>style</code>, <code>theme</code>, <code>bg</code>, <code>show</code>, <code>accent</code>)</td>
+            </tr>
+            <tr>
+              <td><code>403 Forbidden</code></td>
+              <td>User is not listed in <code>ALLOWED_USERS</code> (when configured)</td>
+            </tr>
+            <tr>
+              <td><code>404 Not Found</code></td>
+              <td>Vanity URL could not be resolved or Steam user does not exist</td>
+            </tr>
+            <tr>
+              <td><code>502 Bad Gateway</code></td>
+              <td>Upstream Steam Web API error or timeout</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Cache Layers</h3>
+      <dl class="cache-list">
+        <div class="cache-row">
+          <dt>Edge CDN</dt>
+          <dd><code>s-maxage=300, stale-while-revalidate=60</code> with <code>Vary: Accept</code> on <code>200 OK</code></dd>
+        </div>
+        <div class="cache-row">
+          <dt>Vanity Cache</dt>
+          <dd>In-memory 24h TTL with singleflight deduplication</dd>
+        </div>
+        <div class="cache-row">
+          <dt>Profile Cache</dt>
+          <dd>In-memory 45s TTL with singleflight deduplication</dd>
+        </div>
+        <div class="cache-row">
+          <dt>Image Cache</dt>
+          <dd>Avatars 1h (512 KB max), game posters 6h (1 MB max)</dd>
+        </div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>SteamTag API Documentation</span>
+      <span>Avatars and game posters are base64-inlined for img and GitHub Camo embeds.</span>
+    </div>
+  </footer>
+
+  <div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      var canonical = "https://steamtag.sorx.space";
+      var origin = window.location.origin;
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        var nodes = document.querySelectorAll("[data-base-url], [data-example]");
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].textContent = nodes[i].textContent.split(canonical).join(origin);
+        }
+      }
+
+      var toggle = document.getElementById("theme-toggle");
+      var samples = document.querySelectorAll("[data-sample-dark][data-sample-light]");
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        var isLight = theme === "light";
+        if (toggle) {
+          var nextLabel = isLight ? "Switch to dark mode" : "Switch to light mode";
+          toggle.setAttribute("aria-label", nextLabel);
+          toggle.setAttribute("title", nextLabel);
+          toggle.setAttribute("aria-pressed", isLight ? "true" : "false");
+        }
+        for (var k = 0; k < samples.length; k++) {
+          var target = isLight
+            ? samples[k].getAttribute("data-sample-light")
+            : samples[k].getAttribute("data-sample-dark");
+          if (target) {
+            samples[k].setAttribute("src", target);
+          }
+        }
+      }
+
+      applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark");
+
+      if (toggle) {
+        toggle.addEventListener("click", function () {
+          var current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+          var next = current === "light" ? "dark" : "light";
+          applyTheme(next);
+          try {
+            window.localStorage.setItem("steamtag-theme", next);
+          } catch (err) {}
+        });
+      }
+
+      var statusEl = document.getElementById("copy-status");
+      var buttons = document.querySelectorAll(".copy-btn");
+
+      function announce(msg) {
+        if (statusEl) {
+          statusEl.textContent = msg;
+        }
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try {
+          ok = document.execCommand("copy");
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function setButtonFeedback(btn, label, copied) {
+        var original = btn.getAttribute("data-orig") || btn.textContent;
+        btn.setAttribute("data-orig", original);
+        btn.textContent = label;
+        if (copied) {
+          btn.setAttribute("data-copied", "true");
+        } else {
+          btn.removeAttribute("data-copied");
+        }
+        window.setTimeout(function () {
+          btn.textContent = original;
+          btn.removeAttribute("data-copied");
+        }, 1600);
+      }
+
+      for (var j = 0; j < buttons.length; j++) {
+        buttons[j].addEventListener("click", function (ev) {
+          var btn = ev.currentTarget;
+          var box = btn.closest(".example");
+          var code = box ? box.querySelector("code") : null;
+          if (!code) return;
+          var text = code.textContent;
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              setButtonFeedback(btn, "Copied", true);
+              announce("Copied snippet to clipboard.");
+            }, function () {
+              if (fallbackCopy(text)) {
+                setButtonFeedback(btn, "Copied", true);
+                announce("Copied snippet to clipboard.");
+              } else {
+                setButtonFeedback(btn, "Failed", false);
+                announce("Could not copy snippet. Select the text manually.");
+              }
+            });
+          } else if (fallbackCopy(text)) {
+            setButtonFeedback(btn, "Copied", true);
+            announce("Copied snippet to clipboard.");
+          } else {
+            setButtonFeedback(btn, "Failed", false);
+            announce("Could not copy snippet. Select the text manually.");
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

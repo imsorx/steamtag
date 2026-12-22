@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -228,6 +229,25 @@ func TestGetUserProfile_Errors(t *testing.T) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
 	if _, err := client.GetUserProfile(context.Background(), "76561198000000003", FetchOptions{}); !errors.Is(err, ErrUpstream) {
+		t.Errorf("expected ErrUpstream, got %v", err)
+	}
+}
+
+func TestGetUserProfile_DoesNotLeakAPIKeyInErrors(t *testing.T) {
+	const secretKey = "SUPER_SECRET_STEAM_KEY_12345"
+	// Closed server forces *url.Error from httpClient.Do containing the request URL and ?key=.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	srv.Close()
+
+	client := NewClient(secretKey, WithBaseURL(srv.URL))
+	_, err := client.GetUserProfile(context.Background(), "gaben", FetchOptions{})
+	if err == nil {
+		t.Fatal("expected error against closed server")
+	}
+	if strings.Contains(err.Error(), secretKey) {
+		t.Fatalf("error leaked STEAM_API_KEY: %v", err)
+	}
+	if !errors.Is(err, ErrUpstream) {
 		t.Errorf("expected ErrUpstream, got %v", err)
 	}
 }
