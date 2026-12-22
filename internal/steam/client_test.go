@@ -34,7 +34,8 @@ func TestGetUserProfile_VanityAndAllIncludes(t *testing.T) {
 						"personastate": 1,
 						"loccountrycode": "US",
 						"gameid": "730",
-						"gameextrainfo": "Counter-Strike 2"
+						"gameextrainfo": "Counter-Strike 2",
+						"lastlogoff": 1700000000
 					}]
 				}
 			}`))
@@ -116,6 +117,10 @@ func TestGetUserProfile_VanityAndAllIncludes(t *testing.T) {
 	}
 	if !profile.IsPublic {
 		t.Errorf("IsPublic = false, want true")
+	}
+	wantLogoff := time.Unix(1700000000, 0).UTC()
+	if profile.LastLogoff == nil || !profile.LastLogoff.Equal(wantLogoff) {
+		t.Errorf("LastLogoff = %v, want %v", profile.LastLogoff, wantLogoff)
 	}
 	if !profile.FetchedAt.Equal(fixedTime) {
 		t.Errorf("FetchedAt = %v, want %v", profile.FetchedAt, fixedTime)
