@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"steamtag/internal/steam"
 )
@@ -341,5 +342,64 @@ func TestRenderer_SecurityAndEdgeCases(t *testing.T) {
 	}
 	if strings.Contains(string(noStatusSVG), "data:image/jpeg;base64,") {
 		t.Error("expected no cover image when status is hidden")
+	}
+}
+
+func TestRenderer_OfflineLastOnline(t *testing.T) {
+	now := time.Date(2026, 12, 22, 14, 0, 0, 0, time.UTC)
+	renderer, err := NewRenderer(nil)
+	if err != nil {
+		t.Fatalf("NewRenderer error: %v", err)
+	}
+	opts, err := ParseOptions(url.Values{"style": {StyleCard}})
+	if err != nil {
+		t.Fatalf("ParseOptions error: %v", err)
+	}
+
+	ptrTime := func(d time.Duration) *time.Time {
+		ts := now.Add(d)
+		return &ts
+	}
+
+	cases := []struct {
+		name       string
+		lastLogoff *time.Time
+		want       string
+	}{
+		{"unknown when nil", nil, "Last online unknown"},
+		{"just now under 1m", ptrTime(-30 * time.Second), "Last online just now"},
+		{"just now clock skew", ptrTime(2 * time.Minute), "Last online just now"},
+		{"minutes", ptrTime(-15 * time.Minute), "Last online 15m ago"},
+		{"hours", ptrTime(-5 * time.Hour), "Last online 5h ago"},
+		{"days", ptrTime(-3 * 24 * time.Hour), "Last online 3d ago"},
+		{"weeks", ptrTime(-14 * 24 * time.Hour), "Last online 2w ago"},
+		{"months", ptrTime(-120 * 24 * time.Hour), "Last online 4mo ago"},
+		{"years", ptrTime(-730 * 24 * time.Hour), "Last online 2y ago"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &steam.UserProfile{
+				SteamID:     "76561198000000000",
+				Username:    "sorx",
+				DisplayName: "SORX",
+				Status:      "offline",
+				StatusCode:  0,
+				LastLogoff:  tc.lastLogoff,
+				IsPublic:    true,
+				FetchedAt:   now,
+			}
+			svg, err := renderer.Render(context.Background(), p, opts)
+			if err != nil {
+				t.Fatalf("Render error: %v", err)
+			}
+			body := string(svg)
+			if !strings.Contains(body, tc.want) {
+				t.Errorf("offline card SVG missing %q", tc.want)
+			}
+			if strings.Contains(body, "Ready for next match") {
+				t.Error("offline card SVG still contains old placeholder")
+			}
+		})
 	}
 }

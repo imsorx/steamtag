@@ -245,6 +245,10 @@ func (c *Client) GetUserProfile(ctx context.Context, username string, opts Fetch
 		IsPublic:      summary.CommunityVisibilityState == 3,
 		FetchedAt:     c.now().UTC(),
 	}
+	if summary.LastLogoff > 0 {
+		t := time.Unix(summary.LastLogoff, 0).UTC()
+		profile.LastLogoff = &t
+	}
 
 	if owned != nil {
 		profile.GamesCount = &owned.count

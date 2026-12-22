@@ -11,6 +11,8 @@
   --text-muted: #9c9ca6;
   --accent: #60a5fa;
   --live: #4ade80;
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "SF Mono", "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -80,7 +82,7 @@ button:disabled {
   color: var(--bg);
   font-weight: 700;
   text-decoration: none;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
 }
 
 .skip-link:focus {
@@ -105,7 +107,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.25rem;
-  padding: 0.85rem 0;
+  padding-block: 0.85rem;
 }
 
 .brand {
@@ -119,13 +121,23 @@ button:disabled {
   letter-spacing: -0.01em;
 }
 
-.brand-sep {
-  color: var(--text-muted);
-  font-weight: 400;
+.brand-mark {
+  display: block;
+  width: 21px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.brand-mark-s {
+  fill: var(--text);
+}
+
+.brand-mark-t {
+  fill: var(--accent);
 }
 
 .brand-sub {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 0.95rem;
   font-weight: 500;
 }
@@ -151,12 +163,11 @@ button:disabled {
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 500;
-  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease;
 }
 
 .nav a:hover {
   color: var(--text);
-  border-bottom-color: var(--accent);
 }
 
 .nav a:active {
@@ -173,7 +184,7 @@ button:disabled {
   background: transparent;
   color: var(--text-secondary);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
 }
 
 .theme-btn svg {
@@ -206,26 +217,26 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 78px;
-  min-height: 44px;
-  padding: 0.35rem 0.85rem;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--control-border);
-  border-radius: 0;
+  min-width: 56px;
+  padding: 0.25rem 0.55rem;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-family: var(--sans);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .copy-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  color: var(--text);
+  border-color: var(--control-border);
+  background: var(--panel);
 }
 
 .copy-btn:active {
-  background: var(--accent);
-  color: var(--bg);
+  color: var(--accent);
   border-color: var(--accent);
 }
 
@@ -270,6 +281,7 @@ h1 {
   padding: 0.65rem 0.9rem;
   background: var(--panel);
   border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .base-url-label {
@@ -282,7 +294,10 @@ h1 {
   font-family: var(--mono);
   color: var(--live);
   font-size: 0.88rem;
-  word-break: break-all;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
 }
 
 .hero-preview {
@@ -306,12 +321,11 @@ h1 {
 .sample-strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 1.25rem 2rem;
   margin-top: 1.25rem;
-  padding: 1rem 0;
+  padding: 1.25rem 0 0;
   border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
 }
 
 .sample-item {
@@ -362,7 +376,6 @@ h3 {
 
 p {
   margin: 0 0 1rem;
-  max-width: 68ch;
   color: var(--text-secondary);
   font-size: 0.96rem;
 }
@@ -374,12 +387,14 @@ code {
   background: var(--panel);
   padding: 0.1rem 0.35rem;
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 .table-scroll {
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--panel);
   margin: 1rem 0 1.25rem;
 }
@@ -421,11 +436,16 @@ td code {
   font-size: 0.84rem;
 }
 
+.route-cell {
+  white-space: nowrap;
+}
+
 .method {
   display: inline-block;
   font-family: var(--mono);
   padding: 0.08rem 0.4rem;
   border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
   color: var(--live);
   font-size: 0.74rem;
   font-weight: 700;
@@ -435,7 +455,6 @@ td code {
 .rules-list {
   margin: 0.75rem 0 1.25rem;
   padding-left: 1.35rem;
-  max-width: 68ch;
   color: var(--text-secondary);
   font-size: 0.95rem;
 }
@@ -453,6 +472,8 @@ td code {
 .example {
   margin: 1.1rem 0;
   border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
   background: var(--panel);
 }
 
@@ -545,6 +566,11 @@ pre code {
     grid-template-columns: 1fr;
     padding: 2.25rem 0 2rem;
     gap: 1.5rem;
+  }
+
+  .hero-preview img {
+    width: 100%;
+    height: auto;
   }
 }
 

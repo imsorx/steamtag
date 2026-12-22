@@ -44,6 +44,7 @@ type UserProfile struct {
 	RecentGames        []RecentGame `json:"recent_games,omitempty"`
 	Bans               *PlayerBans  `json:"bans,omitempty"`
 	IsPublic           bool         `json:"is_public"`
+	LastLogoff         *time.Time   `json:"last_logoff,omitempty"`
 	FetchedAt          time.Time    `json:"fetched_at"`
 }
 
@@ -73,6 +74,7 @@ type playerSummary struct {
 	LocCountryCode           string `json:"loccountrycode"`
 	GameID                   string `json:"gameid"`
 	GameExtraInfo            string `json:"gameextrainfo"`
+	LastLogoff               int64  `json:"lastlogoff"`
 }
 
 type steamLevelResponse struct {

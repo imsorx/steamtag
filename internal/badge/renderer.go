@@ -589,7 +589,33 @@ func statusHeadlineFor(p *steam.UserProfile, statusTag string) string {
 	case "LOOKING":
 		return "Looking to play"
 	default:
-		return "Ready for next match"
+		return formatLastOnline(p.LastLogoff, p.FetchedAt)
+	}
+}
+
+func formatLastOnline(lastLogoff *time.Time, now time.Time) string {
+	if lastLogoff == nil || lastLogoff.IsZero() {
+		return "Last online unknown"
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	d := now.Sub(*lastLogoff)
+	switch {
+	case d < time.Minute:
+		return "Last online just now"
+	case d < time.Hour:
+		return fmt.Sprintf("Last online %dm ago", int(d/time.Minute))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("Last online %dh ago", int(d/time.Hour))
+	case d < 7*24*time.Hour:
+		return fmt.Sprintf("Last online %dd ago", int(d/(24*time.Hour)))
+	case d < 30*24*time.Hour:
+		return fmt.Sprintf("Last online %dw ago", int(d/(7*24*time.Hour)))
+	case d < 365*24*time.Hour:
+		return fmt.Sprintf("Last online %dmo ago", int(d/(30*24*time.Hour)))
+	default:
+		return fmt.Sprintf("Last online %dy ago", int(d/(365*24*time.Hour)))
 	}
 }
 
