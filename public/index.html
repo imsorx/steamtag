@@ -21,13 +21,17 @@
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to documentation</a>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#top"><svg class="brand-mark" width="21" height="15" viewBox="0 0 7 5" shape-rendering="crispEdges" aria-hidden="true"><g class="brand-mark-s"><rect x="0" y="0" width="3" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></g><g class="brand-mark-t"><rect x="4" y="0" width="3" height="1"/><rect x="5" y="1" width="1" height="4"/></g></svg>SteamTag<span class="brand-sep" aria-hidden="true">/</span><span class="brand-sub">Docs</span></a>
+      <a class="brand" href="#top" aria-label="SteamTag docs"><svg class="brand-mark" width="21" height="15" viewBox="0 0 7 5" shape-rendering="crispEdges" aria-hidden="true"><g class="brand-mark-s"><rect x="0" y="0" width="3" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></g><g class="brand-mark-t"><rect x="4" y="0" width="3" height="1"/><rect x="5" y="1" width="1" height="4"/></g></svg><span class="brand-sub">docs</span></a>
       <div class="header-controls">
         <nav class="nav" aria-label="Documentation sections">
           <a href="#endpoints">Endpoints</a>
@@ -91,12 +95,12 @@
           </thead>
           <tbody>
             <tr>
-              <td><span class="method">GET</span><code>/health</code></td>
+              <td class="route-cell"><span class="method">GET</span><code>/health</code></td>
               <td><code>200 OK</code> plain text body <code>ok</code></td>
               <td><code>no-store</code></td>
             </tr>
             <tr>
-              <td><span class="method">GET</span><code>/v1/{username}</code></td>
+              <td class="route-cell"><span class="method">GET</span><code>/v1/{username}</code></td>
               <td><code>application/json</code> or <code>image/svg+xml</code>, always sets <code>Vary: Accept</code></td>
               <td><code>public, s-maxage=300, stale-while-revalidate=60</code></td>
             </tr>
