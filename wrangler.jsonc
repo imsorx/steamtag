@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "steamtag",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [],
+  "assets": {
+    "directory": "./site/dist",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/health", "/v1/*"]
+  }
+  // Custom domain route — keep commented until smoke tests pass against workers.dev
+  // "routes": [
+  //   {
+  //     "pattern": "steamtag.sorx.space",
+  //     "custom_domain": true
+  //   }
+  // ]
+}

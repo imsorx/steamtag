@@ -1,0 +1,3 @@
+STEAM_API_KEY=
+# Optional comma-separated allowlist (include vanity usernames to avoid burning ResolveVanityURL quota)
+# ALLOWED_USERS=gaben,76561198000000000
