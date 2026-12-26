@@ -130,7 +130,7 @@ export class SteamClient {
     this.apiKey = opts.apiKey;
     this.encodedApiKey = encodeURIComponent(opts.apiKey);
     this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
-    this.fetchFn = opts.fetchFn ?? fetch;
+    this.fetchFn = opts.fetchFn ?? ((input, init) => fetch(input, init));
     this.now = opts.now ?? (() => new Date());
   }
 
