@@ -66,6 +66,7 @@ export function initBadgeCustomizer(): void {
   }
 
   const usernameInput = document.getElementById("st-username") as HTMLInputElement | null;
+  const bgRow = document.getElementById("st-bg-row");
   const labelRow = document.getElementById("st-label-row");
   const labelInput = document.getElementById("st-label") as HTMLInputElement | null;
   const accentInput = document.getElementById("st-accent") as HTMLInputElement | null;
@@ -76,6 +77,7 @@ export function initBadgeCustomizer(): void {
   const loadLiveBtn = document.getElementById("st-load-live") as HTMLButtonElement | null;
   const resetSampleBtn = document.getElementById("st-reset-sample") as HTMLButtonElement | null;
   const liveStatusEl = document.getElementById("st-live-status");
+  const previewMetaEl = document.getElementById("st-preview-meta");
   const snippetLabelEl = document.getElementById("st-snippet-label");
   const snippetCodeEl = document.getElementById("st-snippet-code");
   const snippetCopyBtn = document.getElementById("st-snippet-copy") as HTMLButtonElement | null;
@@ -154,7 +156,7 @@ export function initBadgeCustomizer(): void {
     }
     loadLiveBtn!.disabled = false;
     loadLiveBtn!.removeAttribute("aria-busy");
-    loadLiveBtn!.textContent = "Load live profile";
+    loadLiveBtn!.textContent = "Load live";
   }
 
   function setStatus(tone: StatusTone, message: string): void {
@@ -185,11 +187,12 @@ export function initBadgeCustomizer(): void {
     previewImg!.src = svgToDataUri(svg);
     previewImg!.alt = `${profile.display_name} (${sampleState}) sample Steam profile badge`;
     applyPreviewDimensions(dims.width, dims.height);
+    if (previewMetaEl) {
+      const dimText = dims.width !== null ? `${dims.width}×${dims.height}` : `AUTO×${dims.height}`;
+      previewMetaEl.textContent = `${opts.style.toUpperCase()} · ${dimText} · ${opts.theme.toUpperCase()} · ${sampleState.toUpperCase()}`;
+    }
 
-    setStatus(
-      "idle",
-      statusMessage ?? "Previewing built-in sample profile (zero API quota).",
-    );
+    setStatus("idle", statusMessage ?? "");
   }
 
   function updateControls(): void {
@@ -236,6 +239,9 @@ export function initBadgeCustomizer(): void {
       showHintEl.hidden = !showMinHint;
     }
 
+    if (bgRow) {
+      bgRow.hidden = style === "shield";
+    }
     if (labelRow) {
       labelRow.hidden = style !== "shield";
     }
@@ -353,6 +359,10 @@ export function initBadgeCustomizer(): void {
       previewImg!.src = liveBlobUrl;
       previewImg!.alt = `${cleanUser} live Steam profile badge`;
       applyPreviewDimensions(dims.width, dims.height);
+      if (previewMetaEl) {
+        const dimText = dims.width !== null ? `${dims.width}×${dims.height}` : `AUTO×${dims.height}`;
+        previewMetaEl.textContent = `${opts.style.toUpperCase()} · ${dimText} · ${opts.theme.toUpperCase()} · LIVE`;
+      }
 
       mode = "live";
       resetSampleBtn!.hidden = false;
@@ -371,7 +381,7 @@ export function initBadgeCustomizer(): void {
         activeFetchController = null;
         loadLiveBtn!.disabled = false;
         loadLiveBtn!.removeAttribute("aria-busy");
-        loadLiveBtn!.textContent = "Load live profile";
+        loadLiveBtn!.textContent = "Load live";
       }
     }
   }

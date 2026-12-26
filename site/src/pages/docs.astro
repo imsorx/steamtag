@@ -11,7 +11,7 @@ const TOC_ITEMS = [
   { id: "json-response", label: "JSON Response" },
   { id: "examples", label: "Examples" },
   { id: "errors", label: "Errors & Caching" },
-  { id: "self-hosting", label: "Self-Hosting" },
+  { id: "deploy", label: "Deploy (Optional)" },
 ] as const;
 
 const sampleJson = JSON.stringify(SAMPLE_PROFILES["in-game"], null, 2);
@@ -33,15 +33,17 @@ const devVarsExample = `STEAM_API_KEY=your_steam_web_api_key
 # Optional: restrict lookups to specific vanity names or SteamID64s
 # ALLOWED_USERS=gaben,76561198000000001`;
 
-const deployCommands = `bun install
-bun run dev
+const cloudflareDeployCommands = `bun install
 bunx wrangler secret put STEAM_API_KEY
 bun run deploy`;
+
+const ownHostCommands = `bun install
+bun run dev`;
 ---
 
 <BaseLayout
   title="API Reference | SteamTag"
-  description="Complete SteamTag API reference covering endpoints, Accept content negotiation, query parameters, JSON schema, caching, errors, and Cloudflare Workers deployment."
+  description="Complete SteamTag API reference covering endpoints, Accept content negotiation, query parameters, JSON schema, caching, errors, and self-hosting."
   activeNav="docs"
 >
   <div class="wrap docs-shell">
@@ -65,12 +67,11 @@ bun run deploy`;
 
     <div class="docs-content">
       <section id="overview" class="docs-section docs-hero" aria-labelledby="docs-title">
-        <p class="docs-kicker">API Reference · Cloudflare Workers</p>
-        <h1 id="docs-title">SteamTag API Reference</h1>
+        <h1 id="docs-title">API Reference</h1>
         <p class="docs-lead">
-          SteamTag turns a Steam vanity name or 17-digit SteamID64 into
-          normalized profile JSON or a self-contained SVG badge from a single
-          endpoint using HTTP <code>Accept</code> content negotiation.
+          Turn a Steam vanity name or 17-digit SteamID64 into normalized
+          profile JSON or a self-contained SVG badge from one endpoint using
+          HTTP <code>Accept</code> content negotiation.
         </p>
 
         <div class="overview-meta">
@@ -78,7 +79,7 @@ bun run deploy`;
             <span class="base-url-label">Base URL</span>
             <code class="base-url-value" data-base-url>https://steamtag.sorx.space</code>
           </div>
-          <a class="btn btn-secondary" href="/">Open Badge Customizer</a>
+          <a class="btn btn-secondary" href="/">Open Customizer</a>
         </div>
       </section>
 
@@ -104,7 +105,7 @@ bun run deploy`;
                   <code>/health</code>
                 </td>
                 <td>
-                  <code>200 OK</code> plain text body <code>ok</code> when configured; fails closed with <code>500</code> JSON if <code>STEAM_API_KEY</code> is missing
+                  <code>200 OK</code> plain text body <code>ok</code>
                 </td>
                 <td><code>no-store</code></td>
               </tr>
@@ -315,7 +316,7 @@ bun run deploy`;
       <section id="errors" class="docs-section" aria-labelledby="errors-heading">
         <h2 id="errors-heading">Errors &amp; Caching</h2>
         <p>
-          Errors return <code>Cache-Control: no-store</code> and <code>Vary: Accept</code> on <code>/v1/&#123;username&#125;</code>. Error bodies match the negotiated format: JSON <code>&#123;"error":"..."&#125;</code> for JSON requests (and invalid <code>badge</code> fallback values or missing configuration), or <code>text/plain</code> for SVG requests.
+          Errors return <code>Cache-Control: no-store</code> and match the negotiated format: JSON <code>&#123;"error":"..."&#125;</code> or <code>text/plain</code> for SVG requests.
         </p>
 
         <div class="table-scroll">
@@ -330,22 +331,16 @@ bun run deploy`;
               <tr>
                 <td><code>400 Bad Request</code></td>
                 <td>
-                  Invalid username format or query parameter (<code>include</code>, <code>badge</code>, <code>style</code>, <code>theme</code>, <code>bg</code>, <code>show</code>, <code>accent</code>)
+                  Invalid username format or query parameter
                 </td>
               </tr>
               <tr>
                 <td><code>403 Forbidden</code></td>
-                <td>User is not listed in <code>ALLOWED_USERS</code> (when configured)</td>
+                <td>Profile lookup is restricted by this instance</td>
               </tr>
               <tr>
                 <td><code>404 Not Found</code></td>
                 <td>Vanity URL could not be resolved or Steam user does not exist</td>
-              </tr>
-              <tr>
-                <td><code>500 Internal Server Error</code></td>
-                <td>
-                  <code>STEAM_API_KEY</code> is missing or blank; <code>/health</code> and <code>/v1/&#123;username&#125;</code> fail closed with <code>&#123;"error":"STEAM_API_KEY is not configured"&#125;</code>
-                </td>
               </tr>
               <tr>
                 <td><code>502 Bad Gateway</code></td>
@@ -355,71 +350,52 @@ bun run deploy`;
           </table>
         </div>
 
-        <h3>Cloudflare Cache Layers</h3>
+        <h3>Caching</h3>
         <dl class="kv-list">
           <div class="kv-row">
-            <dt>Edge Response Cache</dt>
+            <dt>Response</dt>
             <dd>
-              <code>300s</code> (<code>s-maxage=300, stale-while-revalidate=60</code>) in Cloudflare <code>caches.default</code>, stored under isolated synthetic keys per format (<code>json</code> / <code>svg</code>) with <code>Vary: Accept</code> on <code>200 OK</code>
+              <code>300s</code> edge cache (<code>stale-while-revalidate=60</code>), varied by <code>Accept</code>
             </dd>
           </div>
           <div class="kv-row">
-            <dt>Vanity Cache</dt>
-            <dd><code>24h</code> TTL in <code>caches.default</code> with per-isolate request coalescing</dd>
+            <dt>Vanity lookup</dt>
+            <dd><code>24h</code></dd>
           </div>
           <div class="kv-row">
-            <dt>Profile Cache</dt>
-            <dd><code>45s</code> TTL in <code>caches.default</code> with per-isolate request coalescing</dd>
+            <dt>Profile data</dt>
+            <dd><code>45s</code></dd>
           </div>
           <div class="kv-row">
-            <dt>Image Cache</dt>
-            <dd>
-              Base64-inlined raster images in <code>caches.default</code>: avatars <code>1h</code> (<code>512 KB</code> max), game posters <code>6h</code> (<code>1 MB</code> max)
-            </dd>
+            <dt>Images</dt>
+            <dd>Avatars <code>1h</code>, game posters <code>6h</code></dd>
           </div>
         </dl>
       </section>
 
-      <section id="self-hosting" class="docs-section" aria-labelledby="self-hosting-heading">
-        <h2 id="self-hosting-heading">Self-Hosting</h2>
+      <section id="deploy" class="docs-section" aria-labelledby="deploy-heading">
+        <h2 id="deploy-heading">Deploy (Optional)</h2>
         <p>
-          SteamTag runs on Cloudflare Workers (Hono API worker plus static Astro assets configured in <code>wrangler.jsonc</code>) and is developed with Bun.
+          You can use the hosted endpoint directly without deploying anything. If you want your own instance, configure <code>STEAM_API_KEY</code> (required) and optional <code>ALLOWED_USERS</code> (comma-separated vanity names or SteamID64s).
         </p>
 
-        <h3>Environment &amp; Secrets</h3>
-        <dl class="kv-list">
-          <div class="kv-row">
-            <dt><code>STEAM_API_KEY</code></dt>
-            <dd>
-              Required secret. Upload for production with <code>wrangler secret put STEAM_API_KEY</code>. The worker fails closed with HTTP <code>500</code> if unset.
-            </dd>
-          </div>
-          <div class="kv-row">
-            <dt><code>ALLOWED_USERS</code></dt>
-            <dd>
-              Optional comma-separated allowlist of Steam vanity names or SteamID64s. Unset by default in production so any public profile can be queried.
-            </dd>
-          </div>
-        </dl>
-
-        <h3>Local Development &amp; Deployment</h3>
-        <p>
-          Create a gitignored <code>.dev.vars</code> file at the repository root for local <code>wrangler dev</code> runs, then install dependencies and run or deploy with Bun.
-        </p>
-
+        <h3>Option 1: Cloudflare Workers</h3>
         <div class="example-stack">
-          <CodeBlock label=".dev.vars" lang="text" code={devVarsExample} />
           <CodeBlock
-            label="Local dev & Cloudflare Workers deploy"
+            label="Cloudflare Workers"
             lang="bash"
-            code={deployCommands}
+            code={cloudflareDeployCommands}
           />
         </div>
 
-        <h3>Custom Domain Route</h3>
-        <p class="note-line">
-          <code>wrangler.jsonc</code> ships with a commented-out <code>custom_domain</code> route for <code>steamtag.sorx.space</code>. Verify smoke tests against your <code>workers.dev</code> URL first, then uncomment and update <code>pattern</code> inside <code>routes</code> before re-deploying.
+        <h3>Option 2: Own Host</h3>
+        <p>
+          Add a <code>.dev.vars</code> file with your Steam API key and run locally or behind your own reverse proxy.
         </p>
+        <div class="example-stack">
+          <CodeBlock label=".dev.vars" lang="text" code={devVarsExample} />
+          <CodeBlock label="Run locally" lang="bash" code={ownHostCommands} />
+        </div>
       </section>
     </div>
   </div>
@@ -532,18 +508,19 @@ bun run deploy`;
 
   .docs-sidebar {
     position: sticky;
-    top: calc(60px + 1.5rem);
+    top: calc(48px + 1.5rem);
     min-width: 0;
   }
 
   .toc-heading {
-    margin: 0 0 0.6rem;
+    margin: 0 0 0.65rem;
     padding-left: 0.75rem;
     font-family: var(--mono);
-    font-size: 0.78rem;
+    font-size: 0.7rem;
     font-weight: 600;
     color: var(--text-muted);
-    letter-spacing: 0.03em;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
 
   .docs-toc {
@@ -585,7 +562,7 @@ bun run deploy`;
   .docs-section {
     padding: 2.25rem 0;
     border-top: 1px solid var(--border);
-    scroll-margin-top: calc(60px + 1.5rem);
+    scroll-margin-top: calc(48px + 1.5rem);
   }
 
   .docs-hero {
@@ -594,11 +571,24 @@ bun run deploy`;
   }
 
   .docs-kicker {
-    margin: 0 0 0.5rem;
+    margin: 0 0 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     font-family: var(--mono);
-    font-size: 0.82rem;
+    font-size: 0.72rem;
     font-weight: 600;
-    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .docs-kicker::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
   }
 
   .docs-hero h1 {
@@ -642,14 +632,40 @@ bun run deploy`;
     color: var(--text-muted);
   }
 
-  .base-url-value {
+  td code {
     padding: 0;
     background: transparent;
     border: 0;
-    color: var(--accent);
-    font-size: 0.9rem;
+    color: var(--text);
+    font-size: 0.85em;
+    font-weight: 500;
+  }
+
+  .docs-section p code,
+  .rules-list code,
+  .kv-row dd code {
+    color: var(--text);
+    background: var(--surface-elevated);
+    border-color: var(--border);
+  }
+
+  .docs-section .base-url-value {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--accent-alt);
+    font-size: 0.86rem;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .table-scroll td code {
+    overflow-wrap: break-word;
+  }
+
+  .table-scroll tr td:first-child code {
+    color: var(--accent-alt);
+    white-space: nowrap;
   }
 
   .docs-section h2 {
@@ -677,7 +693,7 @@ bun run deploy`;
   }
 
   .docs-section a:not(.btn) {
-    color: var(--accent);
+    color: var(--accent-alt);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -697,7 +713,7 @@ bun run deploy`;
     width: 100%;
     overflow-x: auto;
     border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: var(--surface);
   }
 
@@ -705,16 +721,19 @@ bun run deploy`;
     width: 100%;
     border-collapse: collapse;
     text-align: left;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
   }
 
   th {
     padding: 0.65rem 0.9rem;
     background: var(--surface-elevated);
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-    font-size: 0.82rem;
-    font-weight: 600;
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     white-space: nowrap;
   }
 
@@ -735,12 +754,15 @@ bun run deploy`;
 
   .method {
     display: inline-block;
-    margin-right: 0.4rem;
+    margin-right: 0.45rem;
+    padding: 0.08rem 0.35rem;
+    background: var(--surface-elevated);
+    border: 1px solid var(--border-strong);
     font-family: var(--mono);
-    font-size: 0.78rem;
+    font-size: 0.68rem;
     font-weight: 700;
     color: var(--accent);
-    letter-spacing: 0.03em;
+    letter-spacing: 0.08em;
   }
 
   /* Rules ordered list */
@@ -779,6 +801,14 @@ bun run deploy`;
     font-weight: 600;
     color: var(--text);
     font-size: 0.92rem;
+  }
+
+  .kv-row dt code {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--accent-alt);
+    font-size: 0.86rem;
   }
 
   .kv-row dd {

@@ -454,11 +454,16 @@ export function renderCard(data: BadgeViewData): string {
     <g clip-path="url(#st-card-left-bg)">
       <g class="st-grid-scroll">
         <rect x="0" y="0" width="372" height="162" fill="url(#st-card-grid)"/>
-        <rect x="36" y="24" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c1"/>
-        <rect x="204" y="36" width="12" height="12" fill="${esc(t.accent)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c2"/>
-        <rect x="120" y="84" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c3"/>
-        <rect x="276" y="96" width="12" height="12" fill="${esc(t.live)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c4"/>
-        <rect x="312" y="48" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c5"/>
+        <rect x="24" y="12" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c3"/>
+        <rect x="36" y="60" width="12" height="12" fill="${esc(t.accent)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c1"/>
+        <rect x="84" y="120" width="12" height="12" fill="${esc(t.live)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c5"/>
+        <rect x="132" y="24" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c2"/>
+        <rect x="156" y="96" width="12" height="12" fill="${esc(t.accent)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c4"/>
+        <rect x="204" y="48" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c1"/>
+        <rect x="240" y="120" width="12" height="12" fill="${esc(t.accent)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c3"/>
+        <rect x="276" y="84" width="12" height="12" fill="${esc(t.live)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c2"/>
+        <rect x="300" y="24" width="12" height="12" fill="${esc(t.gridInk)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c4"/>
+        <rect x="336" y="108" width="12" height="12" fill="${esc(t.live)}" fill-opacity="${esc(t.cellOpacity)}" class="st-c5"/>
       </g>
     </g>`
     : "";
@@ -521,8 +526,11 @@ export function renderCard(data: BadgeViewData): string {
       <text x="20" y="114" font-family="${MONO_FONT_FAMILY}" font-size="${data.headlineSize}" font-weight="700" letter-spacing="-0.3" fill="${esc(t.primaryText)}">${esc(data.statusHeadline)}</text>`;
   }
 
+  const hasMetrics = data.metrics.length > 0;
+  const headerOnly = !data.showStatus && !hasMetrics;
+
   let metricsSvg = "";
-  if (data.metrics.length > 0) {
+  if (hasMetrics) {
     const tspans = data.metrics
       .map((m, i) => {
         const val =
@@ -533,9 +541,29 @@ export function renderCard(data: BadgeViewData): string {
         return `${val}${lbl}`;
       })
       .join("");
-    metricsSvg = `
+    if (data.showStatus) {
+      metricsSvg = `
       <text x="20" y="135" font-family="${MONO_FONT_FAMILY}" font-size="10.5" font-weight="500" fill="${esc(t.secondaryText)}">${tspans}</text>`;
+    } else {
+      const hasGames = data.metrics.some((m) => m.label === "games" || m.label === "total");
+      const hasRecent = data.metrics.some((m) => m.label === "2w");
+      const metricsKicker = hasGames && hasRecent ? "STATS" : hasRecent ? "RECENT" : "LIBRARY";
+      metricsSvg = `
+      <text x="20" y="95" font-family="${MONO_FONT_FAMILY}" font-size="9" font-weight="600" letter-spacing="0.8" fill="${esc(t.mutedText)}">${metricsKicker}</text>
+      <text x="20" y="117" font-family="${MONO_FONT_FAMILY}" font-size="13" font-weight="500" fill="${esc(t.secondaryText)}">${tspans}</text>`;
+    }
   }
+
+  const headerContent = `${avatarSvg}
+
+    <text x="${data.textX}" y="${data.displayNameY}" font-family="${MONO_FONT_FAMILY}" font-size="15" font-weight="700" letter-spacing="-0.2" fill="${esc(t.primaryText)}">${esc(data.displayName)}</text>${subtitleSvg}${levelSvg}`;
+
+  const bodyContent = headerOnly
+    ? `<g transform="translate(0, 37)">${headerContent}
+  </g>`
+    : `${headerContent}
+
+    <line x1="20" y1="71" x2="340" y2="71" stroke="${esc(t.border)}" stroke-width="1" stroke-opacity="0.7"/>${statusSvg}${metricsSvg}`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="150" viewBox="0 0 460 150" role="img" aria-label="${esc(data.ariaLabel)}">
   <defs>
@@ -624,11 +652,7 @@ export function renderCard(data: BadgeViewData): string {
 
   <line x1="360" y1="0" x2="360" y2="150" stroke="${esc(t.border)}" stroke-width="1"/>
 
-  <g clip-path="url(#st-card-left)">${avatarSvg}
-
-    <text x="${data.textX}" y="${data.displayNameY}" font-family="${MONO_FONT_FAMILY}" font-size="15" font-weight="700" letter-spacing="-0.2" fill="${esc(t.primaryText)}">${esc(data.displayName)}</text>${subtitleSvg}${levelSvg}
-
-    <line x1="20" y1="71" x2="340" y2="71" stroke="${esc(t.border)}" stroke-width="1" stroke-opacity="0.7"/>${statusSvg}${metricsSvg}
+  <g clip-path="url(#st-card-left)">${bodyContent}
   </g>
 
   <rect x="0.5" y="0.5" width="459" height="149" fill="none" stroke="${esc(t.border)}" stroke-width="1"/>

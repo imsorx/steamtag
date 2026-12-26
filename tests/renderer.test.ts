@@ -335,4 +335,53 @@ describe("renderBadgeSvg", () => {
     );
     expect(svg).toContain(">gaben</text>");
   });
+
+  test("card without status uses context-accurate metrics kicker", () => {
+    const profile = makeProfile({
+      level: 42,
+      games_count: 148,
+      total_playtime_hours: 1842.5,
+      recent_games: [{ app_id: 2073850, name: "THE FINALS", playtime_2weeks_hours: 39.7 }],
+    });
+
+    const bothSvg = renderBadgeSvg(
+      profile,
+      parseBadgeOptions(new URLSearchParams({ style: "card", show: "level,games,recent,avatar" })),
+    );
+    expect(bothSvg).toContain(">STATS</text>");
+    expect(bothSvg).toContain('y="117"');
+    expect(bothSvg).not.toContain('y="135"');
+
+    const gamesOnlySvg = renderBadgeSvg(
+      profile,
+      parseBadgeOptions(new URLSearchParams({ style: "card", show: "level,games,avatar" })),
+    );
+    expect(gamesOnlySvg).toContain(">LIBRARY</text>");
+
+    const recentOnlySvg = renderBadgeSvg(
+      profile,
+      parseBadgeOptions(new URLSearchParams({ style: "card", show: "level,recent,avatar" })),
+    );
+    expect(recentOnlySvg).toContain(">RECENT</text>");
+    expect(recentOnlySvg).not.toContain(">LIBRARY</text>");
+  });
+
+  test("card without status and metrics omits divider and centers header vertically", () => {
+    const opts = parseBadgeOptions(
+      new URLSearchParams({ style: "card", show: "level,avatar" }),
+    );
+    const svg = renderBadgeSvg(makeProfile({ level: 42 }), opts);
+    expect(svg).toContain('transform="translate(0, 37)"');
+    expect(svg).not.toContain('y1="71"');
+  });
+
+  test("card grid renders 10 blinking cells with noticeable opacity", () => {
+    const opts = parseBadgeOptions(
+      new URLSearchParams({ style: "card", theme: "dark", bg: "grid" }),
+    );
+    const svg = renderBadgeSvg(makeProfile({}), opts);
+    const matches = svg.match(/class="st-c[1-5]"/g) ?? [];
+    expect(matches.length).toBe(10);
+    expect(svg).toContain('fill-opacity="0.22"');
+  });
 });

@@ -1,14 +1,72 @@
 ---
 ---
 
-<footer class="site-footer">
-  <div class="wrap footer-inner">
-    <p class="footer-summary">
-      Powered by Cloudflare Workers. Avatars and game posters are base64-inlined into self-contained SVG badges.
-    </p>
-    <div class="footer-links">
-      <a href="/docs">API Docs</a>
-      <a href="https://github.com/imsorx/steamtag" rel="noopener noreferrer">GitHub</a>
+<footer class="site-footer" aria-hidden="true">
+  <div class="wrap">
+    <div class="pm-track">
+      <div class="pm-pellets"></div>
+      <div class="pm-sweep">
+        <div class="pm-eaten"></div>
+
+        <div class="pm-ghost">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 7 7"
+            shape-rendering="crispEdges"
+          >
+            <g class="pm-ghost-body">
+              <rect x="2" y="0" width="3" height="1" />
+              <rect x="1" y="1" width="5" height="1" />
+              <rect x="0" y="2" width="7" height="4" />
+            </g>
+            <g class="pm-ghost-legs-a pm-ghost-body">
+              <rect x="0" y="6" width="1" height="1" />
+              <rect x="2" y="6" width="1" height="1" />
+              <rect x="4" y="6" width="1" height="1" />
+              <rect x="6" y="6" width="1" height="1" />
+            </g>
+            <g class="pm-ghost-legs-b pm-ghost-body">
+              <rect x="1" y="6" width="1" height="1" />
+              <rect x="3" y="6" width="1" height="1" />
+              <rect x="5" y="6" width="1" height="1" />
+            </g>
+            <rect class="pm-eye" x="2" y="2" width="1" height="2" />
+            <rect class="pm-eye" x="5" y="2" width="1" height="2" />
+          </svg>
+        </div>
+
+        <div class="pm-hero">
+          <svg
+            class="pm-frame pm-frame--open"
+            width="14"
+            height="14"
+            viewBox="0 0 7 7"
+            shape-rendering="crispEdges"
+          >
+            <rect x="2" y="0" width="3" height="1" />
+            <rect x="1" y="1" width="5" height="1" />
+            <rect x="0" y="2" width="4" height="1" />
+            <rect x="0" y="3" width="3" height="1" />
+            <rect x="0" y="4" width="4" height="1" />
+            <rect x="1" y="5" width="5" height="1" />
+            <rect x="2" y="6" width="3" height="1" />
+          </svg>
+          <svg
+            class="pm-frame pm-frame--closed"
+            width="14"
+            height="14"
+            viewBox="0 0 7 7"
+            shape-rendering="crispEdges"
+          >
+            <rect x="2" y="0" width="3" height="1" />
+            <rect x="1" y="1" width="5" height="1" />
+            <rect x="0" y="2" width="7" height="3" />
+            <rect x="1" y="5" width="5" height="1" />
+            <rect x="2" y="6" width="3" height="1" />
+          </svg>
+        </div>
+      </div>
     </div>
   </div>
 </footer>
