@@ -1,0 +1,846 @@
+---
+import CodeBlock from "../components/CodeBlock.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SAMPLE_PROFILES } from "../../../src/shared/samples";
+
+const TOC_ITEMS = [
+  { id: "overview", label: "Overview" },
+  { id: "endpoints", label: "Endpoints" },
+  { id: "negotiation", label: "Content Negotiation" },
+  { id: "params", label: "Query Parameters" },
+  { id: "json-response", label: "JSON Response" },
+  { id: "examples", label: "Examples" },
+  { id: "errors", label: "Errors & Caching" },
+  { id: "self-hosting", label: "Self-Hosting" },
+] as const;
+
+const sampleJson = JSON.stringify(SAMPLE_PROFILES["in-game"], null, 2);
+
+const curlJsonExample = `curl -H "Accept: application/json" "https://steamtag.sorx.space/v1/gaben?include=games,recent"`;
+
+const curlSvgExample = `curl -H "Accept: image/svg+xml" "https://steamtag.sorx.space/v1/gaben?style=card&theme=steam" -o badge.svg`;
+
+const fetchExample = `const res = await fetch("https://steamtag.sorx.space/v1/gaben?include=games,recent", {
+  headers: { Accept: "application/json" },
+});
+const profile = await res.json();`;
+
+const markdownExample = `![Steam Profile](https://steamtag.sorx.space/v1/gaben?badge=true&style=card&theme=steam)`;
+
+const htmlEmbedExample = `<img src="https://steamtag.sorx.space/v1/gaben?style=shield&theme=steam" alt="Steam Profile">`;
+
+const devVarsExample = `STEAM_API_KEY=your_steam_web_api_key
+# Optional: restrict lookups to specific vanity names or SteamID64s
+# ALLOWED_USERS=gaben,76561198000000001`;
+
+const deployCommands = `bun install
+bun run dev
+bunx wrangler secret put STEAM_API_KEY
+bun run deploy`;
+---
+
+<BaseLayout
+  title="API Reference | SteamTag"
+  description="Complete SteamTag API reference covering endpoints, Accept content negotiation, query parameters, JSON schema, caching, errors, and Cloudflare Workers deployment."
+  activeNav="docs"
+>
+  <div class="wrap docs-shell">
+    <aside class="docs-sidebar" aria-label="On this page">
+      <p class="toc-heading">On this page</p>
+      <nav class="docs-toc" aria-label="Documentation sections">
+        {
+          TOC_ITEMS.map((item, idx) => (
+            <a
+              class="toc-link"
+              href={`#${item.id}`}
+              data-toc-link={item.id}
+              aria-current={idx === 0 ? "location" : undefined}
+            >
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+    </aside>
+
+    <div class="docs-content">
+      <section id="overview" class="docs-section docs-hero" aria-labelledby="docs-title">
+        <p class="docs-kicker">API Reference · Cloudflare Workers</p>
+        <h1 id="docs-title">SteamTag API Reference</h1>
+        <p class="docs-lead">
+          SteamTag turns a Steam vanity name or 17-digit SteamID64 into
+          normalized profile JSON or a self-contained SVG badge from a single
+          endpoint using HTTP <code>Accept</code> content negotiation.
+        </p>
+
+        <div class="overview-meta">
+          <div class="base-url-bar">
+            <span class="base-url-label">Base URL</span>
+            <code class="base-url-value" data-base-url>https://steamtag.sorx.space</code>
+          </div>
+          <a class="btn btn-secondary" href="/">Open Badge Customizer</a>
+        </div>
+      </section>
+
+      <section id="endpoints" class="docs-section" aria-labelledby="endpoints-heading">
+        <h2 id="endpoints-heading">Endpoints</h2>
+        <p>
+          Profile lookups and health checks run on <code>/v1/&#123;username&#125;</code> and <code>/health</code>. Both routes send open CORS headers (<code>Access-Control-Allow-Origin: *</code> for <code>GET</code> and <code>OPTIONS</code>).
+        </p>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Response</th>
+                <th>Cache-Control</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="route-cell">
+                  <span class="method">GET</span>
+                  <code>/health</code>
+                </td>
+                <td>
+                  <code>200 OK</code> plain text body <code>ok</code> when configured; fails closed with <code>500</code> JSON if <code>STEAM_API_KEY</code> is missing
+                </td>
+                <td><code>no-store</code></td>
+              </tr>
+              <tr>
+                <td class="route-cell">
+                  <span class="method">GET</span>
+                  <code>/v1/&#123;username&#125;</code>
+                </td>
+                <td>
+                  <code>application/json</code> or <code>image/svg+xml</code>, always sets <code>Vary: Accept</code>
+                </td>
+                <td><code>public, s-maxage=300, stale-while-revalidate=60</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="note-line">
+          <code>&#123;username&#125;</code> accepts a Steam vanity URL name (2 to 64 alphanumeric, <code>_</code>, or <code>-</code> characters) or a 17-digit SteamID64.
+        </p>
+      </section>
+
+      <section id="negotiation" class="docs-section" aria-labelledby="negotiation-heading">
+        <h2 id="negotiation-heading">Content Negotiation</h2>
+        <p>
+          <code>GET /v1/&#123;username&#125;</code> serves both JSON and SVG. The <code>Accept</code> header always takes priority over query parameters, and every response includes <code>Vary: Accept</code> so CDNs and browsers cache each format separately.
+        </p>
+
+        <ol class="rules-list">
+          <li>
+            Explicit <code>application/json</code> or <code>image/svg+xml</code> (with <code>q &gt; 0</code>) wins over query params. If both are present, higher <code>q</code> wins (tie breaks to JSON). Irrelevant params for the other format are ignored.
+          </li>
+          <li>
+            When <code>Accept</code> is missing or ambiguous (<code>*/*</code>, <code>text/html</code>, or <code>image/*</code> without explicit <code>image/svg+xml</code>), an explicit <code>badge=false</code> forces JSON, <code>badge=true</code> forces SVG, and otherwise any badge styling param triggers SVG.
+          </li>
+          <li>
+            With no explicit <code>Accept</code> and no badge params, JSON is the default.
+          </li>
+        </ol>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Client / Request</th>
+                <th>Accept Header</th>
+                <th>Selected Format</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>fetch</code> / HTTP client</td>
+                <td><code>application/json</code></td>
+                <td>JSON (even with badge params)</td>
+              </tr>
+              <tr>
+                <td>Explicit SVG request</td>
+                <td><code>image/svg+xml</code></td>
+                <td>SVG (even with <code>include</code>)</td>
+              </tr>
+              <tr>
+                <td>Browser <code>&lt;img&gt;</code> tag</td>
+                <td><code>image/avif,image/webp,...,image/svg+xml,*/*</code></td>
+                <td>SVG automatically</td>
+              </tr>
+              <tr>
+                <td><code>curl</code> or browser address bar</td>
+                <td><code>*/*</code> or <code>text/html,...</code> (no badge params)</td>
+                <td>JSON</td>
+              </tr>
+              <tr>
+                <td>Fallback with <code>?badge=true</code> or <code>?theme=steam</code></td>
+                <td><code>*/*</code> or missing</td>
+                <td>SVG</td>
+              </tr>
+              <tr>
+                <td>Fallback with <code>?badge=false&amp;style=shield</code></td>
+                <td><code>*/*</code> or missing</td>
+                <td>JSON</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="params" class="docs-section" aria-labelledby="params-heading">
+        <h2 id="params-heading">Query Parameters</h2>
+
+        <h3>JSON Mode</h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Param</th>
+                <th>Allowed Values</th>
+                <th>Default</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>include</code></td>
+                <td>
+                  Comma-separated: <code>games</code>, <code>recent</code>, <code>bans</code>, <code>none</code> (Steam level is included unless <code>none</code> is passed)
+                </td>
+                <td><code>games</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>SVG Badge Mode</h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Param</th>
+                <th>Allowed Values</th>
+                <th>Default</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>badge</code></td>
+                <td><code>true</code>, <code>false</code> (fallback format selector only)</td>
+                <td>Unset</td>
+              </tr>
+              <tr>
+                <td><code>style</code></td>
+                <td><code>card</code>, <code>shield</code>, <code>minimal</code></td>
+                <td><code>card</code></td>
+              </tr>
+              <tr>
+                <td><code>theme</code></td>
+                <td><code>dark</code>, <code>light</code>, <code>steam</code></td>
+                <td><code>dark</code></td>
+              </tr>
+              <tr>
+                <td><code>bg</code></td>
+                <td><code>grid</code>, <code>none</code></td>
+                <td><code>grid</code></td>
+              </tr>
+              <tr>
+                <td><code>show</code></td>
+                <td>
+                  Comma-separated: <code>status</code>, <code>level</code>, <code>games</code>, <code>recent</code>, <code>avatar</code>
+                </td>
+                <td>Per style (below)</td>
+              </tr>
+              <tr>
+                <td><code>accent</code></td>
+                <td>6-character hex color without <code>#</code> (e.g. <code>66c0f4</code>)</td>
+                <td>Theme default</td>
+              </tr>
+              <tr>
+                <td><code>label</code></td>
+                <td>Custom left-side label for <code>shield</code> style</td>
+                <td><code>Steam</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="note-line">
+          Default <code>show</code> fields: <code>card</code> uses <code>status,level,games,recent,avatar</code>; <code>shield</code> uses <code>status,level</code>; <code>minimal</code> uses <code>status,avatar</code>.
+        </p>
+      </section>
+
+      <section id="json-response" class="docs-section" aria-labelledby="json-heading">
+        <h2 id="json-heading">JSON Response</h2>
+        <p>
+          Responses normalize Steam Web API data into a consistent schema. Private profiles return <code>is_public: false</code> and omit private fields such as <code>level</code>, <code>games_count</code>, and <code>recent_games</code>. Include <code>bans</code> via <code>?include=bans</code> to attach the <code>bans</code> object.
+        </p>
+
+        <CodeBlock
+          label="GET /v1/example_user (200 OK · application/json)"
+          lang="json"
+          code={sampleJson}
+        />
+      </section>
+
+      <section id="examples" class="docs-section" aria-labelledby="examples-heading">
+        <h2 id="examples-heading">Examples</h2>
+        <p>
+          Replace <code>gaben</code> with any public Steam vanity name or 17-digit SteamID64. You can also configure badge parameters interactively in the <a href="/">Badge Customizer</a>.
+        </p>
+
+        <div class="example-stack">
+          <CodeBlock label="curl (JSON)" lang="bash" code={curlJsonExample} />
+          <CodeBlock label="curl (SVG)" lang="bash" code={curlSvgExample} />
+          <CodeBlock
+            label="fetch (JavaScript / TypeScript)"
+            lang="ts"
+            code={fetchExample}
+          />
+          <CodeBlock
+            label="Markdown README Embed"
+            lang="md"
+            code={markdownExample}
+          />
+          <CodeBlock
+            label="HTML Image Embed"
+            lang="html"
+            code={htmlEmbedExample}
+          />
+        </div>
+      </section>
+
+      <section id="errors" class="docs-section" aria-labelledby="errors-heading">
+        <h2 id="errors-heading">Errors &amp; Caching</h2>
+        <p>
+          Errors return <code>Cache-Control: no-store</code> and <code>Vary: Accept</code> on <code>/v1/&#123;username&#125;</code>. Error bodies match the negotiated format: JSON <code>&#123;"error":"..."&#125;</code> for JSON requests (and invalid <code>badge</code> fallback values or missing configuration), or <code>text/plain</code> for SVG requests.
+        </p>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>400 Bad Request</code></td>
+                <td>
+                  Invalid username format or query parameter (<code>include</code>, <code>badge</code>, <code>style</code>, <code>theme</code>, <code>bg</code>, <code>show</code>, <code>accent</code>)
+                </td>
+              </tr>
+              <tr>
+                <td><code>403 Forbidden</code></td>
+                <td>User is not listed in <code>ALLOWED_USERS</code> (when configured)</td>
+              </tr>
+              <tr>
+                <td><code>404 Not Found</code></td>
+                <td>Vanity URL could not be resolved or Steam user does not exist</td>
+              </tr>
+              <tr>
+                <td><code>500 Internal Server Error</code></td>
+                <td>
+                  <code>STEAM_API_KEY</code> is missing or blank; <code>/health</code> and <code>/v1/&#123;username&#125;</code> fail closed with <code>&#123;"error":"STEAM_API_KEY is not configured"&#125;</code>
+                </td>
+              </tr>
+              <tr>
+                <td><code>502 Bad Gateway</code></td>
+                <td>Upstream Steam Web API error or timeout</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Cloudflare Cache Layers</h3>
+        <dl class="kv-list">
+          <div class="kv-row">
+            <dt>Edge Response Cache</dt>
+            <dd>
+              <code>300s</code> (<code>s-maxage=300, stale-while-revalidate=60</code>) in Cloudflare <code>caches.default</code>, stored under isolated synthetic keys per format (<code>json</code> / <code>svg</code>) with <code>Vary: Accept</code> on <code>200 OK</code>
+            </dd>
+          </div>
+          <div class="kv-row">
+            <dt>Vanity Cache</dt>
+            <dd><code>24h</code> TTL in <code>caches.default</code> with per-isolate request coalescing</dd>
+          </div>
+          <div class="kv-row">
+            <dt>Profile Cache</dt>
+            <dd><code>45s</code> TTL in <code>caches.default</code> with per-isolate request coalescing</dd>
+          </div>
+          <div class="kv-row">
+            <dt>Image Cache</dt>
+            <dd>
+              Base64-inlined raster images in <code>caches.default</code>: avatars <code>1h</code> (<code>512 KB</code> max), game posters <code>6h</code> (<code>1 MB</code> max)
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section id="self-hosting" class="docs-section" aria-labelledby="self-hosting-heading">
+        <h2 id="self-hosting-heading">Self-Hosting</h2>
+        <p>
+          SteamTag runs on Cloudflare Workers (Hono API worker plus static Astro assets configured in <code>wrangler.jsonc</code>) and is developed with Bun.
+        </p>
+
+        <h3>Environment &amp; Secrets</h3>
+        <dl class="kv-list">
+          <div class="kv-row">
+            <dt><code>STEAM_API_KEY</code></dt>
+            <dd>
+              Required secret. Upload for production with <code>wrangler secret put STEAM_API_KEY</code>. The worker fails closed with HTTP <code>500</code> if unset.
+            </dd>
+          </div>
+          <div class="kv-row">
+            <dt><code>ALLOWED_USERS</code></dt>
+            <dd>
+              Optional comma-separated allowlist of Steam vanity names or SteamID64s. Unset by default in production so any public profile can be queried.
+            </dd>
+          </div>
+        </dl>
+
+        <h3>Local Development &amp; Deployment</h3>
+        <p>
+          Create a gitignored <code>.dev.vars</code> file at the repository root for local <code>wrangler dev</code> runs, then install dependencies and run or deploy with Bun.
+        </p>
+
+        <div class="example-stack">
+          <CodeBlock label=".dev.vars" lang="text" code={devVarsExample} />
+          <CodeBlock
+            label="Local dev & Cloudflare Workers deploy"
+            lang="bash"
+            code={deployCommands}
+          />
+        </div>
+
+        <h3>Custom Domain Route</h3>
+        <p class="note-line">
+          <code>wrangler.jsonc</code> ships with a commented-out <code>custom_domain</code> route for <code>steamtag.sorx.space</code>. Verify smoke tests against your <code>workers.dev</code> URL first, then uncomment and update <code>pattern</code> inside <code>routes</code> before re-deploying.
+        </p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function initDocsToc() {
+      const links = Array.from(
+        document.querySelectorAll<HTMLAnchorElement>("[data-toc-link]"),
+      );
+      if (links.length === 0) return;
+
+      const linkById = new Map<string, HTMLAnchorElement>();
+      const sections: HTMLElement[] = [];
+
+      for (const link of links) {
+        const id = link.dataset.tocLink;
+        if (!id) continue;
+        linkById.set(id, link);
+        const section = document.getElementById(id);
+        if (section) {
+          sections.push(section);
+        }
+      }
+
+      if (sections.length === 0) return;
+
+      let activeId = sections[0]?.id ?? "";
+
+      function setActive(id: string) {
+        if (
+          !id ||
+          (id === activeId &&
+            linkById.get(id)?.getAttribute("aria-current") === "location")
+        ) {
+          return;
+        }
+        activeId = id;
+        for (const [sectionId, link] of linkById) {
+          if (sectionId === id) {
+            link.setAttribute("aria-current", "location");
+          } else {
+            link.removeAttribute("aria-current");
+          }
+        }
+      }
+
+      for (const link of links) {
+        link.addEventListener("click", () => {
+          const id = link.dataset.tocLink;
+          if (id) setActive(id);
+        });
+      }
+
+      if (!("IntersectionObserver" in window)) return;
+
+      const visible = new Set<string>();
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const id = entry.target.id;
+            if (entry.isIntersecting) {
+              visible.add(id);
+            } else {
+              visible.delete(id);
+            }
+          }
+
+          if (visible.size > 0) {
+            for (const section of sections) {
+              if (visible.has(section.id)) {
+                setActive(section.id);
+                return;
+              }
+            }
+          } else {
+            const scrollY = window.scrollY + 140;
+            let fallbackId = sections[0].id;
+            for (const section of sections) {
+              if (section.offsetTop <= scrollY) {
+                fallbackId = section.id;
+              }
+            }
+            setActive(fallbackId);
+          }
+        },
+        {
+          rootMargin: "-84px 0px -65% 0px",
+          threshold: 0,
+        },
+      );
+
+      for (const section of sections) {
+        observer.observe(section);
+      }
+    }
+
+    initDocsToc();
+  </script>
+</BaseLayout>
+
+<style>
+  .docs-shell {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+  }
+
+  .docs-sidebar {
+    position: sticky;
+    top: calc(60px + 1.5rem);
+    min-width: 0;
+  }
+
+  .toc-heading {
+    margin: 0 0 0.6rem;
+    padding-left: 0.75rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.03em;
+  }
+
+  .docs-toc {
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--border);
+  }
+
+  .toc-link {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0.35rem 0.75rem;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .toc-link:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .toc-link[aria-current="location"] {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .docs-content {
+    min-width: 0;
+    max-width: 820px;
+  }
+
+  .docs-section {
+    padding: 2.25rem 0;
+    border-top: 1px solid var(--border);
+    scroll-margin-top: calc(60px + 1.5rem);
+  }
+
+  .docs-hero {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .docs-kicker {
+    margin: 0 0 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .docs-hero h1 {
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.85rem, 3.6vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+  }
+
+  .docs-lead {
+    margin: 0 0 1.35rem;
+    color: var(--text-secondary);
+    font-size: 1.02rem;
+    line-height: 1.6;
+  }
+
+  .overview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .base-url-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.4rem 0.85rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .base-url-label {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .base-url-value {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--accent);
+    font-size: 0.9rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .docs-section h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .docs-section h3 {
+    margin: 1.75rem 0 0.65rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .docs-section p {
+    margin: 0 0 1rem;
+    color: var(--text-secondary);
+  }
+
+  .docs-section p:last-child {
+    margin-bottom: 0;
+  }
+
+  .docs-section a:not(.btn) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .docs-section a:not(.btn):hover {
+    color: var(--text);
+  }
+
+  .note-line {
+    margin-top: 0.9rem !important;
+    font-size: 0.92rem;
+    color: var(--text-secondary);
+  }
+
+  /* Tables */
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.92rem;
+  }
+
+  th {
+    padding: 0.65rem 0.9rem;
+    background: var(--surface-elevated);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+    vertical-align: top;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .route-cell {
+    white-space: nowrap;
+  }
+
+  .method {
+    display: inline-block;
+    margin-right: 0.4rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.03em;
+  }
+
+  /* Rules ordered list */
+  .rules-list {
+    margin: 0 0 1.25rem;
+    padding-left: 1.25rem;
+    color: var(--text-secondary);
+  }
+
+  .rules-list li + li {
+    margin-top: 0.55rem;
+  }
+
+  /* Examples */
+  .example-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* Key-value rows for cache layers & env vars */
+  .kv-list {
+    margin: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .kv-row {
+    display: grid;
+    grid-template-columns: 185px minmax(0, 1fr);
+    gap: 0.4rem 1.25rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .kv-row dt {
+    font-weight: 600;
+    color: var(--text);
+    font-size: 0.92rem;
+  }
+
+  .kv-row dd {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.93rem;
+  }
+
+  @media (max-width: 900px) {
+    .docs-shell {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      padding-top: 1rem;
+    }
+
+    .docs-sidebar {
+      position: static;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    .toc-heading {
+      padding-left: 0;
+      margin-bottom: 0.35rem;
+    }
+
+    .docs-toc {
+      flex-direction: row;
+      gap: 0.25rem;
+      overflow-x: auto;
+      border-left: 0;
+      scrollbar-width: thin;
+    }
+
+    .toc-link {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding: 0 0.75rem;
+      margin-left: 0;
+      border-left: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      white-space: nowrap;
+    }
+
+    .toc-link[aria-current="location"] {
+      border-left-color: transparent;
+      border-bottom-color: var(--accent);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .docs-section {
+      padding: 1.75rem 0;
+    }
+
+    .docs-hero {
+      padding-top: 0;
+    }
+
+    .kv-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
