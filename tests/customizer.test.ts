@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  activeShowCount,
   buildSnippets,
   escapeHtmlAttr,
   parseCustomAccent,
+  toggleShowField,
 } from "../site/src/scripts/customizer-helpers";
 import type { BadgeOptions } from "../src/shared/types";
 
@@ -133,5 +135,30 @@ describe("buildSnippets", () => {
     );
     expect(valid.url).toContain("accent=66c0f4");
     expect(valid.curlSvg).toContain("accent=66c0f4");
+  });
+});
+
+describe("toggleShowField", () => {
+  test("blocks unchecking the last active show chip for the current style", () => {
+    const singleCard = new Set(["status"] as const);
+    const blocked = toggleShowField("card", singleCard, "status");
+    expect(blocked.blockedLast).toBe(true);
+    expect(Array.from(blocked.next)).toEqual(["status"]);
+
+    const added = toggleShowField("card", singleCard, "level");
+    expect(added.blockedLast).toBe(false);
+    expect(Array.from(added.next).sort()).toEqual(["level", "status"]);
+
+    const removed = toggleShowField("card", added.next, "status");
+    expect(removed.blockedLast).toBe(false);
+    expect(Array.from(removed.next)).toEqual(["level"]);
+  });
+
+  test("counts only fields supported by the active style", () => {
+    const mixed = new Set(["status", "games", "recent"] as const);
+    expect(activeShowCount("shield", mixed)).toBe(1);
+    const blocked = toggleShowField("shield", mixed, "status");
+    expect(blocked.blockedLast).toBe(true);
+    expect(blocked.next.has("status")).toBe(true);
   });
 });

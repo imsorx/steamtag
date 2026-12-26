@@ -1,5 +1,45 @@
 import { buildBadgeQuery } from "../../../src/shared/options";
-import type { BadgeOptions, BadgeStyle } from "../../../src/shared/types";
+import type { BadgeOptions, BadgeStyle, ShowField } from "../../../src/shared/types";
+
+export const FIELD_SUPPORT: Record<BadgeStyle, ReadonlySet<ShowField>> = {
+  card: new Set<ShowField>(["status", "level", "games", "recent", "avatar"]),
+  shield: new Set<ShowField>(["status", "level"]),
+  minimal: new Set<ShowField>(["status", "avatar"]),
+};
+
+export function activeShowCount(
+  style: BadgeStyle,
+  show: ReadonlySet<ShowField>,
+): number {
+  const supported = FIELD_SUPPORT[style];
+  let count = 0;
+  for (const field of show) {
+    if (supported.has(field)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function toggleShowField(
+  style: BadgeStyle,
+  show: ReadonlySet<ShowField>,
+  field: ShowField,
+): { next: Set<ShowField>; blockedLast: boolean } {
+  const next = new Set(show);
+  if (!FIELD_SUPPORT[style].has(field)) {
+    return { next, blockedLast: false };
+  }
+  if (next.has(field)) {
+    if (activeShowCount(style, next) <= 1) {
+      return { next, blockedLast: true };
+    }
+    next.delete(field);
+    return { next, blockedLast: false };
+  }
+  next.add(field);
+  return { next, blockedLast: false };
+}
 
 export interface CustomizerSnippets {
   markdown: string;

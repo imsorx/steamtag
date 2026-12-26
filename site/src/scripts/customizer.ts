@@ -9,11 +9,14 @@ import type {
   ShowField,
 } from "../../../src/shared/types";
 import {
+  activeShowCount,
   buildSnippets,
   type CustomizerSnippets,
   extractSvgDimensions,
+  FIELD_SUPPORT,
   parseCustomAccent,
   svgToDataUri,
+  toggleShowField,
 } from "./customizer-helpers";
 
 type SampleKey = keyof typeof SAMPLE_PROFILES;
@@ -28,12 +31,6 @@ const TAB_LABELS: Record<SnippetTabKey, string> = {
   curlSvg: "curl (SVG)",
   curlJson: "curl (JSON)",
   url: "Direct URL",
-};
-
-const FIELD_SUPPORT: Record<BadgeStyle, ReadonlySet<ShowField>> = {
-  card: new Set<ShowField>(["status", "level", "games", "recent", "avatar"]),
-  shield: new Set<ShowField>(["status", "level"]),
-  minimal: new Set<ShowField>(["status", "avatar"]),
 };
 
 function resolveOrigin(): string {
@@ -74,6 +71,7 @@ export function initBadgeCustomizer(): void {
   const accentInput = document.getElementById("st-accent") as HTMLInputElement | null;
   const accentErrorEl = document.getElementById("st-accent-error");
   const accentResetBtn = document.getElementById("st-accent-reset") as HTMLButtonElement | null;
+  const showHintEl = document.getElementById("st-show-hint");
   const previewImg = document.getElementById("st-badge-preview") as HTMLImageElement | null;
   const loadLiveBtn = document.getElementById("st-load-live") as HTMLButtonElement | null;
   const resetSampleBtn = document.getElementById("st-reset-sample") as HTMLButtonElement | null;
@@ -127,6 +125,7 @@ export function initBadgeCustomizer(): void {
   let sampleState: SampleKey = "in-game";
   let activeTab: SnippetTabKey = "markdown";
   let mode: "sample" | "live" = "sample";
+  let showMinHint = false;
   let liveBlobUrl: string | null = null;
   let activeFetchController: AbortController | null = null;
 
@@ -218,15 +217,23 @@ export function initBadgeCustomizer(): void {
       );
     }
 
+    const checkedShowCount = activeShowCount(style, show);
     for (const btn of showButtons) {
       const field = btn.dataset.show as ShowField | undefined;
       if (!field) continue;
       const isSupported = supported.has(field);
+      const isChecked = isSupported && show.has(field);
       btn.disabled = !isSupported;
-      btn.setAttribute(
-        "aria-pressed",
-        isSupported && show.has(field) ? "true" : "false",
-      );
+      btn.setAttribute("aria-pressed", isChecked ? "true" : "false");
+      if (isChecked && checkedShowCount <= 1) {
+        btn.setAttribute("aria-disabled", "true");
+      } else {
+        btn.removeAttribute("aria-disabled");
+      }
+    }
+
+    if (showHintEl) {
+      showHintEl.hidden = !showMinHint;
     }
 
     if (labelRow) {
@@ -396,6 +403,7 @@ export function initBadgeCustomizer(): void {
       if (!next || next === style) return;
       style = next;
       show = defaultShowFields(next);
+      showMinHint = false;
       syncAll();
     });
   }
@@ -422,11 +430,14 @@ export function initBadgeCustomizer(): void {
     btn.addEventListener("click", () => {
       const field = btn.dataset.show as ShowField | undefined;
       if (!field || !FIELD_SUPPORT[style].has(field)) return;
-      if (show.has(field)) {
-        show.delete(field);
-      } else {
-        show.add(field);
+      const result = toggleShowField(style, show, field);
+      if (result.blockedLast) {
+        showMinHint = true;
+        updateControls();
+        return;
       }
+      show = result.next;
+      showMinHint = false;
       syncAll();
     });
   }

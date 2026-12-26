@@ -31,6 +31,13 @@ export interface AppDeps {
   coverBaseUrl?: string;
 }
 
+type AppEnv = {
+  Bindings: Env;
+  Variables: {
+    config: WorkerConfig;
+  };
+};
+
 function buildJsonResponseCacheKey(username: string, opts: FetchOptions): string {
   const params = new URLSearchParams();
   params.set("bans", opts.includeBans ? "1" : "0");
@@ -76,7 +83,7 @@ function buildErrorResponse(err: unknown, format: ResponseFormat, varyAccept: bo
 }
 
 async function cachePut(
-  c: Context<{ Bindings: Env }>,
+  c: Context<AppEnv>,
   cache: CacheStore,
   key: string,
   res: Response,
@@ -99,13 +106,12 @@ async function cachePut(
  * Constructs the Hono Worker router with CORS, fail-closed config validation,
  * content negotiation, and isolated JSON/SVG response caching.
  */
-export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
-  const app = new Hono<{ Bindings: Env }>();
+export function createApp(deps: AppDeps = {}): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
   const cache = deps.cache ?? createCloudflareCacheStore();
   const imageInflight = new InFlightGroup();
   const coverBaseUrl = (deps.coverBaseUrl ?? COVER_BASE_URL).replace(/\/+$/, "");
   const services = new Map<string, SteamTagService>();
-  const requestConfigs = new WeakMap<Request, WorkerConfig>();
 
   function getService(config: WorkerConfig): SteamTagService {
     const allowedKey = Array.from(config.allowedUsers).sort().join(",");
@@ -124,7 +130,7 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     return service;
   }
 
-  const corsMiddleware: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  const corsMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
     if (c.req.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -149,12 +155,12 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     });
   };
 
-  const configGuardMiddleware: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  const configGuardMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
     const config = loadConfig(c.env ?? {});
     if (!config) {
-      return missingConfigResponse();
+      return missingConfigResponse(c.req.path.startsWith("/v1/"));
     }
-    requestConfigs.set(c.req.raw, config);
+    c.set("config", config);
     await next();
   };
 
@@ -187,11 +193,7 @@ export function createApp(deps: AppDeps = {}): Hono<{ Bindings: Env }> {
     }
 
     const username = c.req.param("username");
-    const config = requestConfigs.get(c.req.raw) ?? loadConfig(c.env ?? {});
-    if (!config) {
-      return missingConfigResponse(true);
-    }
-    const service = getService(config);
+    const service = getService(c.get("config"));
 
     if (format === "svg") {
       let badgeOpts: BadgeOptions;

@@ -324,4 +324,15 @@ describe("renderBadgeSvg", () => {
       expect(svg).not.toContain("Ready for next match");
     }
   });
+
+  test("shield falls back to resolved displayName when status and level are hidden", () => {
+    const opts = parseBadgeOptions(
+      new URLSearchParams({ style: "shield", show: "avatar" }),
+    );
+    const svg = renderBadgeSvg(
+      makeProfile({ display_name: "", username: "gaben" }),
+      opts,
+    );
+    expect(svg).toContain(">gaben</text>");
+  });
 });

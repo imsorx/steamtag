@@ -103,13 +103,19 @@ describe("fail-closed STEAM_API_KEY config guard", () => {
   test("missing STEAM_API_KEY returns 500 JSON on both GET /health and GET /v1/gaben", async () => {
     const { app, steam } = makeTestApp();
 
-    for (const path of ["/health", "/v1/gaben"]) {
-      const res = await doReq(app, path, { env: {} });
-      expect(res.status).toBe(500);
-      expect(res.headers.get("Content-Type")).toContain("application/json");
-      expect(res.headers.get("Cache-Control")).toBe("no-store");
-      expect(await res.json()).toEqual({ error: "STEAM_API_KEY is not configured" });
-    }
+    const healthRes = await doReq(app, "/health", { env: {} });
+    expect(healthRes.status).toBe(500);
+    expect(healthRes.headers.get("Content-Type")).toContain("application/json");
+    expect(healthRes.headers.get("Cache-Control")).toBe("no-store");
+    expect(healthRes.headers.get("Vary")).toBeNull();
+    expect(await healthRes.json()).toEqual({ error: "STEAM_API_KEY is not configured" });
+
+    const apiRes = await doReq(app, "/v1/gaben", { env: {} });
+    expect(apiRes.status).toBe(500);
+    expect(apiRes.headers.get("Content-Type")).toContain("application/json");
+    expect(apiRes.headers.get("Cache-Control")).toBe("no-store");
+    expect(apiRes.headers.get("Vary")).toBe("Accept");
+    expect(await apiRes.json()).toEqual({ error: "STEAM_API_KEY is not configured" });
 
     expect(steam.resolveCalls).toBe(0);
     expect(steam.profileCalls).toBe(0);
@@ -489,6 +495,49 @@ describe("SVG cover & avatar fetch conditions", () => {
     const res = await doReq(app, "/v1/gaben?style=shield", { accept: "image/svg+xml" });
     expect(res.status).toBe(200);
     expect(fetchedUrls).toEqual([]);
+  });
+
+  test("card SVG omits cover fetch when current_game_id is non-numeric", async () => {
+    const fetchedUrls: string[] = [];
+    const steam = new MockSteamService({
+      is_public: true,
+      current_game: "Custom Non-Steam Game",
+      current_game_id: "not-an-appid",
+      avatar_url: "https://avatars.steamstatic.com/avatar.png",
+    });
+    const { app } = makeTestApp({
+      steam,
+      fetchFn: async (input) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        fetchedUrls.push(url);
+        return new Response(PNG_BYTES, { headers: { "Content-Type": "image/png" } });
+      },
+    });
+
+    const res = await doReq(app, "/v1/gaben?style=card", { accept: "image/svg+xml" });
+    expect(res.status).toBe(200);
+    expect(fetchedUrls).toEqual(["https://avatars.steamstatic.com/avatar.png"]);
+  });
+});
+
+describe("createMemoryCacheStore TTL parsing", () => {
+  test("expires entries using s-maxage before max-age", async () => {
+    let nowMs = 1_000_000;
+    const store = createMemoryCacheStore(() => nowMs);
+    await store.put(
+      "https://example.com/item",
+      new Response("cached", {
+        headers: { "Cache-Control": CDN_CACHE_HEADER },
+      }),
+    );
+
+    expect(await store.get("https://example.com/item")).toBeDefined();
+
+    nowMs += 299_999;
+    expect(await store.get("https://example.com/item")).toBeDefined();
+
+    nowMs += 1;
+    expect(await store.get("https://example.com/item")).toBeUndefined();
   });
 });
 

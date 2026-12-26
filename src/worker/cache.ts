@@ -52,7 +52,9 @@ function parseMaxAgeMs(cacheControl: string | null): number | undefined {
   if (!cacheControl) {
     return undefined;
   }
-  const match = /(?:^|,)\s*max-age=(\d+)\b/i.exec(cacheControl);
+  const match =
+    /(?:^|,)\s*s-maxage=(\d+)\b/i.exec(cacheControl) ??
+    /(?:^|,)\s*max-age=(\d+)\b/i.exec(cacheControl);
   if (!match?.[1]) {
     return undefined;
   }

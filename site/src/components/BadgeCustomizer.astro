@@ -183,6 +183,9 @@ const SHOW_FIELDS = [
             ))
           }
         </div>
+        <p id="st-show-hint" class="field-hint field-hint-muted" hidden aria-live="polite">
+          At least one field must stay selected.
+        </p>
       </fieldset>
 
       <div class="control-group">
@@ -596,6 +599,10 @@ const SHOW_FIELDS = [
     margin: 0;
     font-size: 0.82rem;
     color: var(--danger);
+  }
+
+  .field-hint-muted {
+    color: var(--text-secondary);
   }
 
   /* Preview Pane */

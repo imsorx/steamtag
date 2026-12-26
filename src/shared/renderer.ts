@@ -251,6 +251,7 @@ function buildShieldRight(
   statusTag: string,
   isInGame: boolean,
   cleanGame: string,
+  displayName: string,
 ): string {
   const parts: string[] = [];
   if (opts.show.has("status")) {
@@ -266,7 +267,7 @@ function buildShieldRight(
     parts.push(`Lv ${profile.level}`);
   }
   if (parts.length === 0) {
-    return truncateRunes(stripXmlControlChars(profile.display_name), 20);
+    return truncateRunes(displayName, 20);
   }
   return parts.join(" · ");
 }
@@ -372,6 +373,7 @@ function buildViewData(
     statusTag,
     isInGame,
     cleanGame,
+    displayName,
   );
   const leftW = Math.max(
     68,

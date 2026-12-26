@@ -44,8 +44,10 @@ const sampleJson = JSON.stringify(SAMPLE_PROFILES["in-game"], null, 2);
               <code>/health</code>
             </dt>
             <dd class="endpoint-desc">
-              Liveness check returning <code>200 OK</code> with service status
-              JSON.
+              Liveness check returning <code>200 OK</code> plain text
+              (<code>text/plain; charset=utf-8</code>) body <code>ok</code>
+              (<code>Cache-Control: no-store</code>), or <code>500</code> JSON
+              if <code>STEAM_API_KEY</code> is missing.
             </dd>
           </div>
           <div class="endpoint-item">
