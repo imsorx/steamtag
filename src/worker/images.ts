@@ -158,7 +158,7 @@ export async function fetchImageDataUri(
     }
 
     try {
-      const fetchFn = deps.fetchFn ?? fetch;
+      const fetchFn = deps.fetchFn ?? ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(input, init));
       const resp = await fetchFn(url, {
         signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
       });

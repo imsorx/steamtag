@@ -311,6 +311,29 @@ describe("SteamClient", () => {
     expect((err2 as SteamError).message).not.toContain(secretKey);
     expect((err2 as SteamError).message).toContain("[REDACTED]");
   });
+
+  test("invokes default fetch unbound from SteamClient (prevents Workers Illegal invocation)", async () => {
+    const originalFetch = globalThis.fetch;
+    let receivedThis: unknown = "unset";
+    globalThis.fetch = function (this: unknown) {
+      receivedThis = this;
+      return Promise.resolve(
+        new Response(JSON.stringify({ response: { success: 1, steamid: "76561198000000000" } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    } as unknown as typeof fetch;
+
+    try {
+      const client = new SteamClient({ apiKey: "test-key" });
+      const steamId = await client.resolveSteamId("gaben");
+      expect(steamId).toBe("76561198000000000");
+      expect(receivedThis).not.toBe(client);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 describe("fetchImageDataUri & uint8ToBase64", () => {
