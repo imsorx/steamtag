@@ -1,0 +1,211 @@
+---
+import BadgeCustomizer from "../components/BadgeCustomizer.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SAMPLE_PROFILES } from "../../../src/shared/samples";
+
+const sampleJson = JSON.stringify(SAMPLE_PROFILES["in-game"], null, 2);
+---
+
+<BaseLayout
+  title="SteamTag: Steam profile JSON & SVG badges"
+  description="Serve normalized Steam profile JSON and self-contained SVG badges from a single Cloudflare Workers endpoint."
+  activeNav="home"
+>
+  <section class="wrap hero-section" aria-labelledby="hero-title">
+    <header class="hero-header">
+      <p class="hero-kicker">
+        Edge API · Accept: application/json | image/svg+xml
+      </p>
+      <h1 id="hero-title">Steam profile JSON &amp; SVG badges</h1>
+      <p class="hero-lead">
+        Query one endpoint for normalized Steam profile data as JSON or a
+        self-contained SVG badge with inlined avatar and game cover artwork.
+      </p>
+    </header>
+
+    <BadgeCustomizer />
+  </section>
+
+  <section class="wrap overview-section" aria-labelledby="overview-title">
+    <div class="overview-grid">
+      <div class="overview-col">
+        <h2 id="overview-title" class="section-heading">Two endpoints</h2>
+        <p class="section-intro">
+          Pass a Steam vanity name or 17-digit SteamID64. Responses negotiate
+          between JSON and SVG from your <code>Accept</code> header or query
+          flags.
+        </p>
+
+        <dl class="endpoint-list">
+          <div class="endpoint-item">
+            <dt class="endpoint-sig">
+              <span class="http-method">GET</span>
+              <code>/health</code>
+            </dt>
+            <dd class="endpoint-desc">
+              Liveness check returning <code>200 OK</code> with service status
+              JSON.
+            </dd>
+          </div>
+          <div class="endpoint-item">
+            <dt class="endpoint-sig">
+              <span class="http-method">GET</span>
+              <code>/v1/&#123;username&#125;</code>
+            </dt>
+            <dd class="endpoint-desc">
+              Returns normalized Steam profile JSON by default, or an SVG badge
+              when <code>Accept: image/svg+xml</code>, <code>?badge=true</code>,
+              or badge styling parameters are sent.
+            </dd>
+          </div>
+        </dl>
+
+        <div class="overview-cta">
+          <a class="btn btn-primary" href="/docs">Read full API reference &rarr;</a>
+          <p class="cta-note">
+            Covers <code>include</code> fields, content negotiation rules,
+            cache TTLs, and HTTP error codes.
+          </p>
+        </div>
+      </div>
+
+      <div class="overview-col">
+        <h2 class="section-heading">Sample JSON payload</h2>
+        <CodeBlock
+          label="GET /v1/example_user (Accept: application/json)"
+          lang="json"
+          code={sampleJson}
+        />
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero-section {
+    padding-top: 2rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .hero-header {
+    margin-bottom: 1.5rem;
+    max-width: 700px;
+  }
+
+  .hero-kicker {
+    margin: 0 0 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .hero-header h1 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+  }
+
+  .hero-lead {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 1.02rem;
+    line-height: 1.55;
+  }
+
+  .overview-section {
+    padding-top: 2.25rem;
+    padding-bottom: 3.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 2rem 2.5rem;
+    align-items: start;
+  }
+
+  .overview-col {
+    min-width: 0;
+  }
+
+  .section-heading {
+    margin: 0 0 0.65rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .section-intro {
+    margin: 0 0 1.25rem;
+    color: var(--text-secondary);
+    font-size: 0.96rem;
+  }
+
+  .endpoint-list {
+    margin: 0 0 1.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .endpoint-item {
+    padding: 0.95rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .endpoint-sig {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .http-method {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.03em;
+  }
+
+  .endpoint-desc {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.93rem;
+  }
+
+  .overview-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  .cta-note {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 860px) {
+    .overview-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .hero-section {
+      padding-top: 1.35rem;
+      padding-bottom: 1.75rem;
+    }
+
+    .overview-section {
+      padding-top: 1.75rem;
+      padding-bottom: 2.5rem;
+    }
+  }
+</style>

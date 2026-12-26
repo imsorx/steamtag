@@ -1,0 +1,778 @@
+---
+import { defaultShowFields } from "../../../src/shared/options";
+import { renderBadgeSvg } from "../../../src/shared/renderer";
+import { SAMPLE_PROFILES } from "../../../src/shared/samples";
+import type { BadgeOptions } from "../../../src/shared/types";
+import {
+  buildSnippets,
+  extractSvgDimensions,
+  svgToDataUri,
+} from "../scripts/customizer-helpers";
+
+const initialOpts: BadgeOptions = {
+  style: "card",
+  theme: "dark",
+  bg: "grid",
+  show: defaultShowFields("card"),
+  accent: "",
+  label: "Steam",
+};
+
+const initialProfile = SAMPLE_PROFILES["in-game"];
+const initialSvg = renderBadgeSvg(initialProfile, initialOpts);
+const initialDims = extractSvgDimensions(initialSvg, initialOpts.style);
+const initialDataUri = svgToDataUri(initialSvg);
+const initialSnippets = buildSnippets(
+  "https://steamtag.sorx.space",
+  "gaben",
+  initialOpts,
+);
+
+const SWATCHES = [
+  { hex: "66c0f4", name: "Steam blue (#66c0f4)" },
+  { hex: "60a5fa", name: "Sky blue (#60a5fa)" },
+  { hex: "4ade80", name: "Mint green (#4ade80)" },
+  { hex: "f59e0b", name: "Amber (#f59e0b)" },
+  { hex: "f43f5e", name: "Coral red (#f43f5e)" },
+] as const;
+
+const SHOW_FIELDS = [
+  { id: "status", label: "status" },
+  { id: "level", label: "level" },
+  { id: "games", label: "games" },
+  { id: "recent", label: "recent" },
+  { id: "avatar", label: "avatar" },
+] as const;
+---
+
+<div id="badge-customizer" class="customizer">
+  <div class="customizer-grid">
+    <form
+      class="customizer-controls"
+      aria-label="Badge options"
+      onsubmit="return false;"
+    >
+      <div class="control-group">
+        <label class="control-label" for="st-username">
+          Username or SteamID64
+        </label>
+        <input
+          id="st-username"
+          class="control-input"
+          type="text"
+          value="gaben"
+          placeholder="gaben or 76561198000000001"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+      </div>
+
+      <div class="control-row-split">
+        <fieldset class="control-group">
+          <legend class="control-label">Style</legend>
+          <div class="seg-group" role="group" aria-label="Badge style">
+            <button
+              type="button"
+              class="seg-btn"
+              data-style="card"
+              aria-pressed="true"
+            >
+              card
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-style="shield"
+              aria-pressed="false"
+            >
+              shield
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-style="minimal"
+              aria-pressed="false"
+            >
+              minimal
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="control-group">
+          <legend class="control-label">Theme</legend>
+          <div class="seg-group" role="group" aria-label="Badge theme">
+            <button
+              type="button"
+              class="seg-btn"
+              data-theme-opt="dark"
+              aria-pressed="true"
+            >
+              dark
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-theme-opt="light"
+              aria-pressed="false"
+            >
+              light
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-theme-opt="steam"
+              aria-pressed="false"
+            >
+              steam
+            </button>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="control-row-split">
+        <fieldset class="control-group">
+          <legend class="control-label">Background</legend>
+          <div class="seg-group" role="group" aria-label="Badge background">
+            <button
+              type="button"
+              class="seg-btn"
+              data-bg="grid"
+              aria-pressed="true"
+            >
+              grid
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-bg="none"
+              aria-pressed="false"
+            >
+              none
+            </button>
+          </div>
+        </fieldset>
+
+        <div id="st-label-row" class="control-group" hidden>
+          <label class="control-label" for="st-label">Shield label</label>
+          <input
+            id="st-label"
+            class="control-input"
+            type="text"
+            value="Steam"
+            maxlength="18"
+            placeholder="Steam"
+            disabled
+          />
+        </div>
+      </div>
+
+      <fieldset class="control-group">
+        <legend class="control-label">Show fields</legend>
+        <div class="chip-group" role="group" aria-label="Visible badge fields">
+          {
+            SHOW_FIELDS.map((field) => (
+              <button
+                type="button"
+                class="chip-btn"
+                data-show={field.id}
+                aria-pressed="true"
+              >
+                {field.label}
+              </button>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="control-group">
+        <label class="control-label" for="st-accent">Accent color</label>
+        <div class="accent-row">
+          <div class="swatch-group" role="group" aria-label="Preset accents">
+            {
+              SWATCHES.map((swatch) => (
+                <button
+                  type="button"
+                  class="swatch-btn"
+                  data-accent-swatch={swatch.hex}
+                  aria-label={`Select accent ${swatch.name}`}
+                  aria-pressed="false"
+                  title={swatch.name}
+                >
+                  <span
+                    class="swatch-chip"
+                    style={`background-color: #${swatch.hex};`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))
+            }
+            <button
+              type="button"
+              id="st-accent-reset"
+              class="seg-btn accent-reset-btn"
+              disabled
+            >
+              Reset
+            </button>
+          </div>
+          <input
+            id="st-accent"
+            class="control-input accent-hex-input"
+            type="text"
+            value=""
+            maxlength="7"
+            placeholder="Theme default (6-hex)"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="st-accent-error"
+          />
+        </div>
+        <p id="st-accent-error" class="field-hint" hidden>
+          Enter 6 hex digits (for example 66c0f4). Falling back to theme default.
+        </p>
+      </div>
+    </form>
+
+    <div class="customizer-preview-pane">
+      <div class="preview-toolbar">
+        <div class="sample-pills" role="group" aria-label="Sample profile state">
+          <button
+            type="button"
+            class="pill-btn"
+            data-sample-state="in-game"
+            aria-pressed="true"
+          >
+            In-Game
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            data-sample-state="online"
+            aria-pressed="false"
+          >
+            Online
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            data-sample-state="offline"
+            aria-pressed="false"
+          >
+            Offline
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            data-sample-state="private"
+            aria-pressed="false"
+          >
+            Private
+          </button>
+        </div>
+
+        <div class="live-actions">
+          <button
+            type="button"
+            id="st-load-live"
+            class="btn btn-primary live-btn"
+          >
+            Load live profile
+          </button>
+          <button
+            type="button"
+            id="st-reset-sample"
+            class="btn btn-secondary live-btn"
+            hidden
+          >
+            Reset to sample
+          </button>
+        </div>
+      </div>
+
+      <div class="preview-stage stage-grid">
+        <img
+          id="st-badge-preview"
+          class="preview-img"
+          src={initialDataUri}
+          alt="Example Player (in-game) sample Steam profile badge"
+          width={initialDims.width ?? undefined}
+          height={initialDims.height}
+          fetchpriority="high"
+        />
+      </div>
+
+      <p
+        id="st-live-status"
+        class="live-status"
+        data-tone="idle"
+        role="status"
+        aria-live="polite"
+      >
+        Previewing built-in sample profile (zero API quota).
+      </p>
+    </div>
+  </div>
+
+  <div class="embed-bar" data-code-block>
+    <div class="embed-bar-header">
+      <div class="embed-tabs" role="tablist" aria-label="Embed format">
+        <button
+          type="button"
+          class="embed-tab"
+          role="tab"
+          data-snippet-tab="markdown"
+          aria-selected="true"
+          tabindex="0"
+        >
+          Markdown
+        </button>
+        <button
+          type="button"
+          class="embed-tab"
+          role="tab"
+          data-snippet-tab="html"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          HTML
+        </button>
+        <button
+          type="button"
+          class="embed-tab"
+          role="tab"
+          data-snippet-tab="curlSvg"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          curl SVG
+        </button>
+        <button
+          type="button"
+          class="embed-tab"
+          role="tab"
+          data-snippet-tab="curlJson"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          curl JSON
+        </button>
+        <button
+          type="button"
+          class="embed-tab"
+          role="tab"
+          data-snippet-tab="url"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          URL
+        </button>
+      </div>
+
+      <div class="embed-actions">
+        <span id="st-snippet-label" class="sr-only">Markdown</span>
+        <button
+          type="button"
+          id="st-snippet-copy"
+          class="copy-btn"
+          data-copy-btn
+          aria-label="Copy Markdown snippet"
+        >
+          Copy
+        </button>
+      </div>
+    </div>
+
+    <div class="embed-code-wrap">
+      <pre class="embed-pre"><code id="st-snippet-code" data-copy-target data-origin-rewrite>{initialSnippets.markdown}</code></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+  import "../scripts/customizer";
+</script>
+
+<style>
+  [hidden] {
+    display: none !important;
+  }
+
+  .customizer {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .customizer-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+  }
+
+  .customizer-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-right: 1px solid var(--border);
+  }
+
+  .control-group {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .control-row-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .control-label {
+    padding: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .control-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 0.92rem;
+    transition: border-color 0.15s ease;
+  }
+
+  .control-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .control-input:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+
+  .control-input:focus-visible {
+    border-color: var(--accent);
+  }
+
+  .control-input[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+
+  .control-input:disabled {
+    opacity: 0.5;
+  }
+
+  .seg-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .seg-btn,
+  .chip-btn,
+  .pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 0.7rem;
+    background: var(--bg);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .seg-btn:hover:not(:disabled),
+  .chip-btn:hover:not(:disabled),
+  .pill-btn:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-elevated);
+    border-color: var(--text-muted);
+  }
+
+  .seg-btn:active:not(:disabled),
+  .chip-btn:active:not(:disabled),
+  .pill-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .seg-btn[aria-pressed="true"],
+  .chip-btn[aria-pressed="true"],
+  .pill-btn[aria-pressed="true"] {
+    background: var(--surface-elevated);
+    color: var(--text);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .seg-btn:disabled,
+  .chip-btn:disabled {
+    opacity: 0.42;
+  }
+
+  .chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .accent-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .swatch-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .swatch-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .swatch-btn:hover {
+    border-color: var(--text-muted);
+    background: var(--surface-elevated);
+  }
+
+  .swatch-btn[aria-pressed="true"] {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .swatch-chip {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+  }
+
+  :root[data-theme="light"] .swatch-chip {
+    border-color: rgba(13, 17, 23, 0.22);
+  }
+
+  .accent-reset-btn {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+
+  .accent-hex-input {
+    max-width: 220px;
+  }
+
+  .field-hint {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--danger);
+  }
+
+  /* Preview Pane */
+  .customizer-preview-pane {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem;
+    min-width: 0;
+  }
+
+  .preview-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .sample-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .pill-btn {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+  }
+
+  .live-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .live-btn {
+    font-size: 0.85rem;
+    padding: 0 0.85rem;
+  }
+
+  .preview-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    padding: 1.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow-x: auto;
+  }
+
+  .preview-img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .live-status {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    min-height: 1.4em;
+    overflow-wrap: anywhere;
+  }
+
+  .live-status[data-tone="success"] {
+    color: var(--live);
+  }
+
+  .live-status[data-tone="error"] {
+    color: var(--danger);
+    font-weight: 500;
+  }
+
+  /* Embed bar */
+  .embed-bar {
+    border-top: 1px solid var(--border);
+    background: var(--surface-elevated);
+  }
+
+  .embed-bar-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .embed-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .embed-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .embed-tab:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .embed-tab[aria-selected="true"] {
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--accent);
+  }
+
+  .embed-actions {
+    display: flex;
+    align-items: center;
+  }
+
+  .embed-code-wrap {
+    background: var(--surface);
+    overflow-x: auto;
+  }
+
+  .embed-pre {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  @media (max-width: 920px) {
+    .customizer-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .customizer-controls {
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .control-row-split {
+      grid-template-columns: 1fr;
+    }
+
+    .control-input {
+      font-size: 1rem;
+    }
+
+    .accent-hex-input {
+      max-width: none;
+    }
+
+    .preview-stage {
+      min-height: 185px;
+      padding: 1rem 0.75rem;
+    }
+  }
+</style>
