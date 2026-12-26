@@ -1,0 +1,941 @@
+---
+import { defaultShowFields } from "../../../src/shared/options";
+import { renderBadgeSvg } from "../../../src/shared/renderer";
+import { SAMPLE_PROFILES } from "../../../src/shared/samples";
+import type { BadgeOptions } from "../../../src/shared/types";
+import {
+  buildSnippets,
+  extractSvgDimensions,
+  svgToDataUri,
+} from "../scripts/customizer-helpers";
+
+const initialOpts: BadgeOptions = {
+  style: "card",
+  theme: "dark",
+  bg: "grid",
+  show: defaultShowFields("card"),
+  accent: "",
+  label: "Steam",
+};
+
+const initialProfile = SAMPLE_PROFILES["in-game"];
+const initialSvg = renderBadgeSvg(initialProfile, initialOpts);
+const initialDims = extractSvgDimensions(initialSvg, initialOpts.style);
+const initialDataUri = svgToDataUri(initialSvg);
+const initialSnippets = buildSnippets(
+  "https://steamtag.sorx.space",
+  "gaben",
+  initialOpts,
+);
+
+const SWATCHES = [
+  { hex: "66c0f4", name: "Steam blue (#66c0f4)" },
+  { hex: "c4f03a", name: "Signal lime (#c4f03a)" },
+  { hex: "60a5fa", name: "Sky blue (#60a5fa)" },
+  { hex: "f59e0b", name: "Amber (#f59e0b)" },
+  { hex: "f43f5e", name: "Coral red (#f43f5e)" },
+] as const;
+
+const SHOW_FIELDS = [
+  { id: "status", label: "status" },
+  { id: "level", label: "level" },
+  { id: "games", label: "games" },
+  { id: "recent", label: "recent" },
+  { id: "avatar", label: "avatar" },
+] as const;
+---
+
+<div id="badge-customizer" class="stage-shell">
+  <!-- Top Signal Bar: sample states on left, live target command on right -->
+  <div class="signal-bar">
+    <div class="state-tabs" role="group" aria-label="Sample profile state">
+      <button type="button" class="state-tab" data-sample-state="in-game" aria-pressed="true">
+        In-Game
+      </button>
+      <button type="button" class="state-tab" data-sample-state="online" aria-pressed="false">
+        Online
+      </button>
+      <button type="button" class="state-tab" data-sample-state="offline" aria-pressed="false">
+        Offline
+      </button>
+      <button type="button" class="state-tab" data-sample-state="private" aria-pressed="false">
+        Private
+      </button>
+    </div>
+
+    <form class="target-cmd" aria-label="Steam profile target" onsubmit="return false;">
+      <label class="sr-only" for="st-username">Username or SteamID64</label>
+      <span class="target-prefix" aria-hidden="true">/v1/</span>
+      <input
+        id="st-username"
+        class="target-input"
+        type="text"
+        value="gaben"
+        placeholder="vanity or steamid64"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <button type="button" id="st-load-live" class="target-action">
+        Load live
+      </button>
+      <button type="button" id="st-reset-sample" class="target-reset" hidden>
+        Sample
+      </button>
+    </form>
+  </div>
+
+  <!-- Open Atmospheric Badge Stage -->
+  <div class="artifact-stage">
+    <div class="axis axis--top" aria-hidden="true">
+      <span class="axis-line"></span>
+      <span id="st-preview-meta" class="axis-tag">CARD · 460×150 · DARK · IN-GAME</span>
+    </div>
+
+    <div class="artifact-center">
+      <span class="reticle reticle--tl" aria-hidden="true"></span>
+      <span class="reticle reticle--tr" aria-hidden="true"></span>
+      <span class="reticle reticle--bl" aria-hidden="true"></span>
+      <span class="reticle reticle--br" aria-hidden="true"></span>
+
+      <img
+        id="st-badge-preview"
+        class="artifact-img"
+        src={initialDataUri}
+        alt="Example Player (in-game) sample Steam profile badge"
+        width={initialDims.width ?? undefined}
+        height={initialDims.height}
+        fetchpriority="high"
+      />
+    </div>
+
+    <p
+      id="st-live-status"
+      class="stage-status"
+      data-tone="idle"
+      role="status"
+      aria-live="polite"
+    ></p>
+  </div>
+
+  <!-- Horizontal Hardware Parameter Dock (no button walls) -->
+  <div class="dial-dock" aria-label="Badge configuration">
+    <fieldset class="dial-cell">
+      <legend class="dial-label">Style</legend>
+      <div class="dial-options" role="group" aria-label="Badge style">
+        <button type="button" class="dial-opt" data-style="card" aria-pressed="true">card</button>
+        <button type="button" class="dial-opt" data-style="shield" aria-pressed="false">shield</button>
+        <button type="button" class="dial-opt" data-style="minimal" aria-pressed="false">minimal</button>
+      </div>
+    </fieldset>
+
+    <fieldset class="dial-cell">
+      <legend class="dial-label">Theme</legend>
+      <div class="dial-options" role="group" aria-label="Badge theme">
+        <button type="button" class="dial-opt" data-theme-opt="dark" aria-pressed="true">dark</button>
+        <button type="button" class="dial-opt" data-theme-opt="light" aria-pressed="false">light</button>
+        <button type="button" class="dial-opt" data-theme-opt="steam" aria-pressed="false">steam</button>
+      </div>
+    </fieldset>
+
+    <fieldset id="st-bg-row" class="dial-cell dial-cell--slot">
+      <legend class="dial-label">Grid</legend>
+      <div class="dial-options" role="group" aria-label="Badge background">
+        <button type="button" class="dial-opt" data-bg="grid" aria-pressed="true">on</button>
+        <button type="button" class="dial-opt" data-bg="none" aria-pressed="false">off</button>
+      </div>
+    </fieldset>
+
+    <div id="st-label-row" class="dial-cell dial-cell--slot" hidden>
+      <label class="dial-label" for="st-label">Label</label>
+      <input
+        id="st-label"
+        class="dial-text"
+        type="text"
+        value="Steam"
+        maxlength="18"
+        placeholder="Steam"
+        disabled
+      />
+    </div>
+
+    <div class="dial-cell dial-cell--accent">
+      <label class="dial-label" for="st-accent">Accent</label>
+      <div class="dial-accent">
+        <div class="swatch-strip" role="group" aria-label="Preset accents">
+          {
+            SWATCHES.map((swatch) => (
+              <button
+                type="button"
+                class="swatch-dot"
+                data-accent-swatch={swatch.hex}
+                aria-label={`Select accent ${swatch.name}`}
+                aria-pressed="false"
+                title={swatch.name}
+              >
+                <span style={`background-color: #${swatch.hex};`} aria-hidden="true" />
+              </button>
+            ))
+          }
+        </div>
+        <input
+          id="st-accent"
+          class="dial-hex"
+          type="text"
+          value=""
+          maxlength="7"
+          placeholder="#auto"
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="st-accent-error"
+        />
+        <button
+          type="button"
+          id="st-accent-reset"
+          class="dial-reset"
+          disabled
+          aria-label="Reset accent to theme default"
+        >
+          CLR
+        </button>
+      </div>
+      <p id="st-accent-error" class="dial-hint" hidden>
+        Use 6 hex digits (e.g. 66c0f4).
+      </p>
+    </div>
+
+    <fieldset class="dial-cell dial-cell--fields">
+      <legend class="dial-label">Fields</legend>
+      <div class="field-strip" role="group" aria-label="Visible badge fields">
+        {
+          SHOW_FIELDS.map((field) => (
+            <button
+              type="button"
+              class="field-opt"
+              data-show={field.id}
+              aria-pressed="true"
+            >
+              <span class="field-tick" aria-hidden="true" />
+              <span>{field.label}</span>
+            </button>
+          ))
+        }
+      </div>
+      <p id="st-show-hint" class="dial-hint dial-hint--muted" hidden aria-live="polite">
+        Keep at least one field active.
+      </p>
+    </fieldset>
+  </div>
+
+  <!-- Output Block: airy tab row + full-width readable snippet -->
+  <div class="output-strip" data-code-block>
+    <div class="output-head">
+      <div class="output-tabs" role="tablist" aria-label="Embed format">
+        <button type="button" class="output-tab" role="tab" data-snippet-tab="markdown" aria-selected="true" tabindex="0">MD</button>
+        <button type="button" class="output-tab" role="tab" data-snippet-tab="html" aria-selected="false" tabindex="-1">HTML</button>
+        <button type="button" class="output-tab" role="tab" data-snippet-tab="curlSvg" aria-selected="false" tabindex="-1">cURL SVG</button>
+        <button type="button" class="output-tab" role="tab" data-snippet-tab="curlJson" aria-selected="false" tabindex="-1">cURL JSON</button>
+        <button type="button" class="output-tab" role="tab" data-snippet-tab="url" aria-selected="false" tabindex="-1">URL</button>
+      </div>
+
+      <div class="output-copy">
+        <span id="st-snippet-label" class="sr-only">Markdown</span>
+        <button
+          type="button"
+          id="st-snippet-copy"
+          class="copy-btn output-copy-btn"
+          data-copy-btn
+          aria-label="Copy Markdown snippet"
+        >
+          Copy
+        </button>
+      </div>
+    </div>
+
+    <div class="output-line">
+      <span class="output-prompt" aria-hidden="true">$</span>
+      <pre class="output-pre"><code id="st-snippet-code" data-copy-target data-origin-rewrite>{initialSnippets.markdown}</code></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+  import "../scripts/customizer";
+</script>
+
+<style>
+  [hidden] {
+    display: none !important;
+  }
+
+  .stage-shell {
+    border-top: 1px solid var(--border);
+  }
+
+  /* Top Signal Bar */
+  .signal-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .state-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 0.15rem;
+  }
+
+  .state-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 46px;
+    padding: 0 0.85rem;
+    background: transparent;
+    color: var(--text-muted);
+    border: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: color 0.14s ease;
+  }
+
+  .state-tab:hover {
+    color: var(--text);
+  }
+
+  .state-tab[aria-pressed="true"] {
+    color: var(--text);
+  }
+
+  .state-tab[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .target-cmd {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    flex: 1 1 280px;
+    max-width: 420px;
+    margin-left: auto;
+    border-left: 1px solid var(--border);
+  }
+
+  .target-prefix {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding-left: 0.9rem;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    font-weight: 500;
+    user-select: none;
+  }
+
+  .target-input {
+    flex: 1 1 auto;
+    min-width: 80px;
+    min-height: 46px;
+    padding: 0 0.5rem 0 0.2rem;
+    background: transparent;
+    color: var(--accent-alt);
+    border: 0;
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .target-input::placeholder {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .target-input:focus-visible {
+    outline: none;
+    color: var(--text);
+  }
+
+  .target-action {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 1.15rem;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: opacity 0.14s ease, filter 0.14s ease;
+  }
+
+  .target-action:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .target-action:disabled {
+    opacity: 0.55;
+  }
+
+  .target-reset {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 0.85rem;
+    background: transparent;
+    color: var(--text-secondary);
+    border: 0;
+    border-left: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .target-reset:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  /* Open Dot-Matrix Stage */
+  .artifact-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 360px;
+    padding: 1.15rem 1.25rem;
+    background-color: var(--surface-stage);
+    background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-position: -1px -1px;
+    overflow-x: auto;
+  }
+
+  .axis {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .axis-line {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .axis-tag {
+    font-family: var(--mono);
+    font-size: 0.67rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .artifact-center {
+    position: relative;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: auto 0;
+    padding: 1.75rem 2.25rem;
+    max-width: 100%;
+  }
+
+  .reticle {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: var(--text-muted);
+    border-style: solid;
+    border-width: 0;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .reticle--tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+  .reticle--tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+  .reticle--bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+  .reticle--br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+
+  .artifact-img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    box-shadow:
+      0 28px 70px rgba(0, 0, 0, 0.62),
+      0 0 0 1px rgba(255, 255, 255, 0.04);
+  }
+
+  :root[data-theme="light"] .artifact-img {
+    box-shadow:
+      0 20px 50px rgba(10, 12, 16, 0.14),
+      0 0 0 1px rgba(10, 12, 16, 0.06);
+  }
+
+  .stage-status {
+    margin: 0;
+    min-height: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .stage-status:empty {
+    display: none;
+  }
+
+  .stage-status[data-tone="success"] {
+    color: var(--live);
+  }
+
+  .stage-status[data-tone="error"] {
+    color: var(--danger);
+  }
+
+  /* Horizontal Hardware Parameter Dock — airy 2-row grid */
+  .dial-dock {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, auto)) minmax(0, 1fr);
+    align-items: stretch;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .dial-cell {
+    margin: 0;
+    padding: 1.15rem 1.5rem;
+    border: 0;
+    border-right: 1px solid var(--border);
+    display: block;
+    min-width: 0;
+  }
+
+  .dial-cell--slot {
+    min-width: 148px;
+  }
+
+  .dial-cell:first-child {
+    padding-left: 0;
+  }
+
+  .dial-cell--accent {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .dial-cell--fields {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1rem 0;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .dial-cell--fields .dial-label {
+    float: none;
+    width: auto;
+    margin: 0;
+    flex-shrink: 0;
+  }
+
+  .dial-label {
+    display: block;
+    float: left;
+    width: 100%;
+    margin: 0 0 0.65rem;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    color: var(--text-muted);
+  }
+
+  .dial-label + * {
+    clear: both;
+  }
+
+  .dial-options,
+  .field-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1.1rem;
+  }
+
+  .field-strip {
+    gap: 0.35rem 1.5rem;
+  }
+
+  .dial-opt,
+  .field-opt {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 32px;
+    padding: 0.1rem 0;
+    background: transparent;
+    border: 0;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    transition: color 0.12s ease;
+  }
+
+  .dial-opt:hover:not(:disabled),
+  .field-opt:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .dial-opt[aria-pressed="true"] {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .dial-opt[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .dial-opt:disabled,
+  .field-opt:disabled {
+    opacity: 0.3;
+  }
+
+  .field-tick {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+
+  .field-opt[aria-pressed="true"] {
+    color: var(--text);
+  }
+
+  .field-opt[aria-pressed="true"] .field-tick {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .dial-text {
+    width: 100%;
+    min-height: 30px;
+    padding: 0 0 0.15rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .dial-text:focus-visible {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+
+  .dial-accent {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 32px;
+  }
+
+  .swatch-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .swatch-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 3px;
+    background: transparent;
+    border: 1px solid transparent;
+    transition: border-color 0.12s ease;
+  }
+
+  .swatch-dot span {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .swatch-dot:hover {
+    border-color: var(--border-strong);
+  }
+
+  .swatch-dot[aria-pressed="true"] {
+    border-color: var(--text);
+  }
+
+  .dial-hex {
+    width: 72px;
+    min-height: 26px;
+    padding: 0 0 0.1rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+
+  .dial-hex::placeholder {
+    color: var(--text-muted);
+  }
+
+  .dial-hex:focus-visible {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+
+  .dial-hex[aria-invalid="true"] {
+    border-bottom-color: var(--danger);
+  }
+
+  .dial-reset {
+    background: transparent;
+    border: 0;
+    padding: 0.15rem 0;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .dial-reset:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .dial-reset:disabled {
+    opacity: 0.25;
+  }
+
+  .dial-hint {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--danger);
+  }
+
+  .dial-hint--muted {
+    color: var(--text-secondary);
+  }
+
+  /* Two-row Output Block */
+  .output-strip {
+    margin-top: 1.25rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .output-head {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-elevated);
+  }
+
+  .output-tabs {
+    display: flex;
+    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+  }
+
+  .output-tab {
+    position: relative;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    background: transparent;
+    border: 0;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: color 0.12s ease;
+  }
+
+  .output-tab:hover {
+    color: var(--text);
+  }
+
+  .output-tab[aria-selected="true"] {
+    color: var(--accent);
+  }
+
+  .output-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .output-copy {
+    display: flex;
+    align-items: stretch;
+    border-left: 1px solid var(--border);
+  }
+
+  .output-copy-btn {
+    border: 0;
+    min-width: 88px;
+    min-height: 44px;
+    background: transparent;
+  }
+
+  .output-copy-btn:hover {
+    background: var(--surface);
+  }
+
+  .output-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 1.05rem 1.25rem;
+    background: var(--bg);
+    overflow-x: auto;
+  }
+
+  .output-prompt {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.6;
+    user-select: none;
+  }
+
+  .output-pre {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  @media (max-width: 960px) {
+    .dial-dock {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dial-cell {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dial-cell:nth-child(2n) {
+      border-right: 0;
+    }
+
+    .dial-cell:nth-child(2n + 1) {
+      padding-left: 0;
+    }
+
+    .dial-cell--fields {
+      grid-column: 1 / -1;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 1rem 0;
+      border-top: 0;
+      border-bottom: 0;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .target-cmd {
+      max-width: none;
+      margin-left: 0;
+      border-left: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .artifact-stage {
+      min-height: 250px;
+      padding: 0.9rem;
+    }
+
+    .artifact-center {
+      margin: 1.5rem 0;
+      padding: 1rem;
+    }
+
+    .state-tab {
+      padding: 0 0.65rem;
+      font-size: 0.68rem;
+    }
+
+    .dial-opt,
+    .field-opt {
+      min-height: 44px;
+    }
+  }
+</style>

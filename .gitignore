@@ -15,3 +15,10 @@
 
 # Local planning notes
 PLAN.md
+
+# Dependencies & build artifacts
+node_modules/
+site/dist/
+site/.astro/
+.wrangler/
+.dev.vars

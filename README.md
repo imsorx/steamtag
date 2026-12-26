@@ -8,109 +8,103 @@
 ███  █
 ```
 
-Zero-dependency Go web service that turns a Steam vanity URL or 17-digit SteamID64 into normalized profile JSON or self-contained SVG badges from `GET /v1/{username}`.
+TypeScript service on Cloudflare Workers (Hono) with an Astro static site that turns a Steam vanity URL or 17-digit SteamID64 into normalized profile JSON or self-contained SVG badges from `GET /v1/{username}`.
 
-## API Reference
+## Badge Customizer & API Reference
 
-Endpoints, `Accept` content negotiation rules, query parameters, embed examples, error codes, and cache TTLs live on the documentation site: [https://steamtag.sorx.space](https://steamtag.sorx.space).
+- **Badge Customizer (`/`)**: Interactive live SVG preview, sample status switcher, and embed snippet generator at [https://steamtag.sorx.space](https://steamtag.sorx.space).
+- **API Reference (`/docs`)**: Endpoints, `Accept` content negotiation rules, query parameters, JSON schema, error codes, and cache TTLs at [https://steamtag.sorx.space/docs](https://steamtag.sorx.space/docs).
 
-The static docs sit in `public/` and are served directly from Vercel's CDN at `/` without invoking the Go function.
+The Astro static site builds to `site/dist/` and is served via Cloudflare Workers Static Assets, with `run_worker_first` handling `/health` and `/v1/*`.
 
 ## Configuration
 
 | Variable | Required | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `STEAM_API_KEY` | Yes | None | Get one at `https://steamcommunity.com/dev/apikey` |
-| `PORT` | No | `8080` | HTTP listen port for local standalone server |
-| `ALLOWED_USERS` | No | Unset (allow all) | Comma-separated allowlist; include vanity names alongside SteamID64s to avoid uncached `ResolveVanityURL` quota usage |
-
-`internal/config` reads environment variables directly via `os.Getenv` and does not auto-load `.env` files. Copy `.env.example` to `.env` if convenient, then source it before starting.
+| `STEAM_API_KEY` | Yes | None | Get one at `https://steamcommunity.com/dev/apikey`. Missing/blank key fails closed with `500` on all API routes, including `/health`. |
+| `ALLOWED_USERS` | No | Unset (allow all) | Unset by default in production. Optional comma-separated allowlist; include vanity names alongside SteamID64s to avoid uncached `ResolveVanityURL` quota usage. |
 
 ## Local Development
 
-Requires Go 1.23+.
+Requires [Bun](https://bun.sh/).
 
 ```bash
-cp .env.example .env
-# Edit .env and set STEAM_API_KEY
-
-set -a && . ./.env && set +a
-go run ./cmd/server
+bun install
+cp .dev.vars.example .dev.vars
+# Edit .dev.vars and set STEAM_API_KEY
 ```
 
-Run tests, vet, and build:
+Run the Worker (builds `site/` first and starts Wrangler dev; requires Node.js on `PATH` for Wrangler's local Miniflare HTTP proxy):
 
 ```bash
-go test -v ./...
-go vet ./...
-go build -o steamtag ./cmd/server
+bun run dev
 ```
 
-## Deployment (Vercel)
+Run the Astro dev server by itself while iterating on UI/docs:
 
-`vercel.json` sets `"framework": null` and `"outputDirectory": "public"` so Vercel's CDN serves `/` and static docs assets without invoking the Go function:
+```bash
+bun run dev:site
+```
 
-- `/health` rewrites to `/api/index?__path=/health`
-- `/v1/:username` rewrites to `/api/index?__path=/v1/:username`
-- `api/index.go` restores the original `r.URL.Path` (stripping `__path`), initializes the shared handler once via `sync.Once`, and returns `500` JSON if `STEAM_API_KEY` is missing.
-- CORS headers (`Access-Control-Allow-Origin: *`) are scoped to `/v1/(.*)` and `/health`.
+Run tests, typechecks, and Worker bundle verification:
 
-Setup steps:
-1. Push the repository to GitHub.
-2. Import the repository in Vercel.
-3. Add `STEAM_API_KEY` (and optionally `ALLOWED_USERS`) under **Project Settings -> Environment Variables**.
-4. Configure your custom domain (`steamtag.sorx.space`) under **Project Settings -> Domains**.
+```bash
+bun test
+bun run typecheck
+bun run check:worker
+```
+
+## Deployment (Cloudflare Workers) & Vercel Cutover
+
+`wrangler.jsonc` keeps the `steamtag.sorx.space` custom domain `routes` commented out by default so you can verify everything on `*.workers.dev` before switching DNS:
+
+1. Deploy to your `*.workers.dev` subdomain first:
+   ```bash
+   bun run deploy
+   ```
+2. Set your Steam Web API key as a Worker secret (and optionally `ALLOWED_USERS` if you want an allowlist):
+   ```bash
+   bunx wrangler secret put STEAM_API_KEY
+   ```
+3. Smoke-test `/health`, `/v1/gaben` (both JSON and SVG), `/`, and `/docs` against your `*.workers.dev` URL.
+4. Uncomment `routes` (`steamtag.sorx.space`, `"custom_domain": true`) in `wrangler.jsonc` and redeploy:
+   ```bash
+   bun run deploy
+   ```
+5. Retire the old Vercel project once `https://steamtag.sorx.space` resolves cleanly.
 
 ## Project Structure
 
 ```text
 steamtag/
-├── api/
-│   ├── index.go                  # Vercel Go Serverless Function entrypoint
-│   └── index_test.go
-├── cmd/
-│   └── server/
-│       ├── main.go               # Standalone local server (public/ + API routes)
-│       └── main_test.go
-├── pkg/
-│   └── app/
-│       └── app.go                # Public wiring entrypoint (for Vercel handler/api wrapper)
-├── internal/
-│   ├── config/
-│   │   ├── config.go             # Shared env loading & validation
-│   │   └── config_test.go
-│   ├── server/
-│   │   ├── server.go             # Shared ServeMux routes & CORS middleware
-│   │   └── server_test.go
-│   ├── handler/
-│   │   ├── common.go             # Shared service, caching, allowlist, error mapping
-│   │   ├── health.go             # GET /health
-│   │   ├── user.go               # GET /v1/{username} (Accept negotiation + JSON)
-│   │   ├── badge.go              # SVG badge response rendering
-│   │   └── handlers_test.go
-│   ├── badge/
-│   │   ├── renderer.go           # Query option parser, themes, image inliner, SVG renderer
-│   │   ├── renderer_test.go
-│   │   └── templates/
-│   │       ├── card.svg.tmpl
-│   │       ├── shield.svg.tmpl
-│   │       └── minimal.svg.tmpl
-│   ├── steam/
-│   │   ├── client.go             # Steam Web API client (concurrent stdlib fetcher)
-│   │   ├── client_test.go
-│   │   └── models.go             # Raw Steam API structs and normalized UserProfile
-│   └── cache/
-│       ├── memory.go             # Thread-safe TTL cache with max-entries eviction
-│       ├── memory_test.go
-│       └── singleflight.go       # Concurrent request deduplication
-├── public/
-│   ├── index.html                # Static API docs homepage (CDN-served)
-│   ├── styles.css                # Docs stylesheet (dark/light themes)
-│   ├── favicon.svg               # Pixel ST favicon
-│   └── sample-*.svg              # Pre-rendered dark/light badge samples
-├── go.mod
-├── vercel.json                   # Static public/ output + /api/index rewrites + CORS
-├── .env.example
-├── .gitignore
-└── README.md
+├── src/
+│   ├── shared/                   # Pure TS badge logic shared by Worker & Astro
+│   │   ├── escape.ts             # XML/SVG escaping helpers
+│   │   ├── options.ts            # Query parsing, canonicalization & Accept negotiation
+│   │   ├── renderer.ts           # Card, shield & minimal SVG badge renderer
+│   │   ├── samples.ts            # Sample profiles for docs & live customizer
+│   │   ├── themes.ts             # Dark, light & Steam palette definitions
+│   │   └── types.ts              # Shared profile, badge & option types
+│   └── worker/                   # Cloudflare Worker runtime (Hono)
+│       ├── cache.ts              # Cache API wrapper & in-flight deduplication
+│       ├── config.ts             # Env validation (STEAM_API_KEY, ALLOWED_USERS)
+│       ├── images.ts             # Avatar & game cover fetching / base64 data URI inlining
+│       ├── index.ts              # Hono app, CORS, fail-closed guard & routes
+│       ├── service.ts            # SteamTagService orchestration & error mapping
+│       └── steam.ts              # Steam Web API client
+├── site/                         # Astro static site (/ customizer + /docs)
+│   ├── astro.config.mjs
+│   ├── public/
+│   │   └── favicon.svg           # Pixel ST favicon
+│   └── src/
+│       ├── components/           # BadgeCustomizer, CodeBlock, Header, Footer, ThemeToggle
+│       ├── layouts/              # BaseLayout
+│       ├── pages/                # index.astro (/), docs.astro (/docs), 404.astro
+│       ├── scripts/              # Client-side customizer state & SVG preview wiring
+│       └── styles/               # Global theme & layout stylesheet
+├── tests/                        # Bun test suite (options, renderer, steam, customizer, worker)
+├── .dev.vars.example             # Local Wrangler secrets template
+├── package.json
+├── tsconfig.json
+└── wrangler.jsonc                # Cloudflare Workers & Static Assets config
 ```

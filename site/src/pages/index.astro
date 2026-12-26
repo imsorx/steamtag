@@ -1,0 +1,220 @@
+---
+import BadgeCustomizer from "../components/BadgeCustomizer.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { SAMPLE_PROFILES } from "../../../src/shared/samples";
+
+const sampleJson = JSON.stringify(SAMPLE_PROFILES["in-game"], null, 2);
+---
+
+<BaseLayout
+  title="SteamTag: Steam profile JSON & SVG badges"
+  description="Serve normalized Steam profile JSON and self-contained SVG badges from a single endpoint."
+  activeNav="home"
+>
+  <section class="wrap hero-section" aria-labelledby="hero-title">
+    <div class="hero-line">
+      <h1 id="hero-title" class="sr-only">SteamTag</h1>
+      <p class="hero-tagline">Steam profile badges &amp; JSON from one edge endpoint.</p>
+    </div>
+
+    <BadgeCustomizer />
+  </section>
+
+  <section class="wrap spec-section" aria-labelledby="spec-title">
+    <div class="spec-head">
+      <p class="index-tag">Protocol</p>
+      <h2 id="spec-title">One resource, negotiated at the edge</h2>
+      <p>
+        Send a Steam vanity name or 17-digit SteamID64 to <code>/v1/&#123;username&#125;</code>.
+        HTTP <code>Accept</code> decides the format — every response sets <code>Vary: Accept</code> so CDNs keep JSON and SVG isolated.
+      </p>
+    </div>
+
+    <div class="flow-table">
+      <div class="flow-row">
+        <span class="flow-route"><span class="http-verb">GET</span> /v1/&#123;username&#125;</span>
+        <span class="flow-arrow" aria-hidden="true">&rarr;</span>
+        <span class="flow-cond">Accept: image/svg+xml</span>
+        <span class="flow-out flow-out--accent">Self-contained SVG badge (card / shield / minimal)</span>
+      </div>
+      <div class="flow-row">
+        <span class="flow-route"><span class="http-verb">GET</span> /v1/&#123;username&#125;</span>
+        <span class="flow-arrow" aria-hidden="true">&rarr;</span>
+        <span class="flow-cond">Accept: application/json</span>
+        <span class="flow-out">Normalized Steam profile JSON payload</span>
+      </div>
+      <div class="flow-row">
+        <span class="flow-route"><span class="http-verb">GET</span> /health</span>
+        <span class="flow-arrow" aria-hidden="true">&rarr;</span>
+        <span class="flow-cond">No params</span>
+        <span class="flow-out"><code>200 OK</code> plain text <code>ok</code></span>
+      </div>
+    </div>
+
+    <div class="payload-wrap">
+      <div class="payload-meta">
+        <p class="index-tag">Sample Response</p>
+        <p class="payload-note">
+          Optional fields via <code>?include=games,recent,bans</code>.
+        </p>
+        <div class="payload-actions">
+          <a class="btn btn-primary" href="/docs">Open API Reference</a>
+        </div>
+      </div>
+
+      <div class="payload-code">
+        <CodeBlock
+          label="GET /v1/example_user · Accept: application/json"
+          lang="json"
+          code={sampleJson}
+        />
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero-section {
+    padding-top: 1.15rem;
+    padding-bottom: 2.5rem;
+  }
+
+  .hero-line {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.9rem;
+  }
+
+  .hero-tagline {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+  }
+
+  /* Editorial Protocol Section */
+  .spec-section {
+    padding-top: 3rem;
+    padding-bottom: 4.5rem;
+  }
+
+  .spec-head {
+    max-width: 680px;
+    margin-bottom: 2rem;
+  }
+
+  .spec-head h2 {
+    margin: 0 0 0.65rem;
+    font-size: clamp(1.45rem, 2.6vw, 1.95rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  .spec-head p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.98rem;
+  }
+
+  .flow-table {
+    border-top: 1px solid var(--border);
+    margin-bottom: 3rem;
+  }
+
+  .flow-row {
+    display: grid;
+    grid-template-columns: minmax(190px, 230px) 24px minmax(190px, 230px) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.95rem 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+
+  .flow-route {
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .http-verb {
+    color: var(--accent);
+    margin-right: 0.35rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+  }
+
+  .flow-arrow {
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .flow-cond {
+    color: var(--accent-alt);
+    font-size: 0.78rem;
+  }
+
+  .flow-out {
+    font-family: var(--sans);
+    font-size: 0.93rem;
+    color: var(--text-secondary);
+  }
+
+  .flow-out--accent {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .payload-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: 2rem 3rem;
+    align-items: start;
+  }
+
+  .payload-note {
+    margin: 0 0 1.5rem;
+    color: var(--text-secondary);
+    font-size: 0.94rem;
+    line-height: 1.6;
+  }
+
+  .payload-note code {
+    white-space: nowrap;
+  }
+
+  .payload-code {
+    min-width: 0;
+  }
+
+  @media (max-width: 860px) {
+    .flow-row {
+      grid-template-columns: 1fr;
+      gap: 0.25rem;
+    }
+
+    .flow-arrow {
+      display: none;
+    }
+
+    .payload-wrap {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .hero-section {
+      padding-top: 1.25rem;
+      padding-bottom: 1.75rem;
+    }
+
+    .spec-section {
+      padding-top: 2.25rem;
+      padding-bottom: 3rem;
+    }
+  }
+</style>
