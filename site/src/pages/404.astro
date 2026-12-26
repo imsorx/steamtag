@@ -1,0 +1,23 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="404: Page not found | SteamTag"
+  description="The requested SteamTag page could not be found."
+>
+  <section class="wrap not-found" aria-labelledby="not-found-title">
+    <div class="not-found-panel">
+      <p class="not-found-code">HTTP 404</p>
+      <h1 id="not-found-title">Page not found</h1>
+      <p>
+        The requested path does not match a SteamTag page or static asset. If
+        you meant to query a profile, request <code>/v1/&lt;username&gt;</code>.
+      </p>
+      <div class="not-found-actions">
+        <a class="btn btn-primary" href="/">Open badge customizer</a>
+        <a class="btn btn-secondary" href="/docs">Read API docs</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

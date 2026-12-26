@@ -1,0 +1,57 @@
+---
+import ThemeToggle from "./ThemeToggle.astro";
+
+interface Props {
+  activeNav?: "home" | "docs";
+}
+
+const { activeNav } = Astro.props;
+---
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="SteamTag home">
+      <svg
+        class="brand-mark"
+        width="21"
+        height="15"
+        viewBox="0 0 7 5"
+        shape-rendering="crispEdges"
+        aria-hidden="true"
+      >
+        <g class="brand-mark-s">
+          <rect x="0" y="0" width="3" height="1"></rect>
+          <rect x="0" y="1" width="1" height="1"></rect>
+          <rect x="0" y="2" width="3" height="1"></rect>
+          <rect x="2" y="3" width="1" height="1"></rect>
+          <rect x="0" y="4" width="3" height="1"></rect>
+        </g>
+        <g class="brand-mark-t">
+          <rect x="4" y="0" width="3" height="1"></rect>
+          <rect x="5" y="1" width="1" height="4"></rect>
+        </g>
+      </svg>
+      <span class="brand-name">SteamTag</span>
+    </a>
+
+    <div class="header-controls">
+      <nav class="nav" aria-label="Primary">
+        <a
+          class="nav-link"
+          href="/"
+          aria-current={activeNav === "home" ? "page" : undefined}
+        >
+          Customizer
+        </a>
+        <a
+          class="nav-link"
+          href="/docs"
+          aria-current={activeNav === "docs" ? "page" : undefined}
+        >
+          Docs
+        </a>
+      </nav>
+      <ThemeToggle />
+    </div>
+  </div>
+</header>

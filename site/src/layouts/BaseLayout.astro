@@ -1,0 +1,234 @@
+---
+import "../styles/global.css";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  activeNav?: "home" | "docs";
+}
+
+const {
+  title,
+  description = "SteamTag serves normalized Steam profile JSON and self-contained SVG badges from a single endpoint using HTTP Accept content negotiation.",
+  activeNav,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script is:inline>
+      (function () {
+        var theme = "dark";
+        try {
+          var saved = window.localStorage.getItem("steamtag-theme");
+          if (saved === "light" || saved === "dark") {
+            theme = saved;
+          } else if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: light)").matches
+          ) {
+            theme = "light";
+          }
+        } catch (_err) {}
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <Header activeNav={activeNav} />
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <Footer />
+
+    <div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
+
+    <script>
+      const CANONICAL_ORIGIN = "https://steamtag.sorx.space";
+
+      function rewriteOrigin() {
+        const { protocol, origin } = window.location;
+        if (protocol !== "http:" && protocol !== "https:") return;
+        if (origin === CANONICAL_ORIGIN) return;
+
+        const targets = document.querySelectorAll(
+          "[data-base-url], [data-origin-rewrite], .astro-code",
+        );
+
+        for (const el of targets) {
+          if (el instanceof HTMLAnchorElement) {
+            const href = el.getAttribute("href");
+            if (href && href.includes(CANONICAL_ORIGIN)) {
+              el.setAttribute("href", href.split(CANONICAL_ORIGIN).join(origin));
+            }
+          }
+
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node = walker.nextNode();
+          while (node) {
+            if (node.nodeValue && node.nodeValue.includes(CANONICAL_ORIGIN)) {
+              node.nodeValue = node.nodeValue.split(CANONICAL_ORIGIN).join(origin);
+            }
+            node = walker.nextNode();
+          }
+        }
+      }
+
+      function initThemeToggle() {
+        const toggle = document.getElementById("theme-toggle");
+        const samples = document.querySelectorAll("[data-sample-dark][data-sample-light]");
+
+        function applyTheme(theme: "dark" | "light") {
+          document.documentElement.setAttribute("data-theme", theme);
+          const isLight = theme === "light";
+
+          if (toggle) {
+            const nextLabel = isLight ? "Switch to dark mode" : "Switch to light mode";
+            toggle.setAttribute("aria-label", nextLabel);
+            toggle.setAttribute("title", nextLabel);
+            toggle.setAttribute("aria-pressed", isLight ? "true" : "false");
+          }
+
+          for (const sample of samples) {
+            const target = isLight
+              ? sample.getAttribute("data-sample-light")
+              : sample.getAttribute("data-sample-dark");
+            if (target) {
+              sample.setAttribute("src", target);
+            }
+          }
+
+          window.dispatchEvent(
+            new CustomEvent("steamtag:themechange", { detail: { theme } }),
+          );
+        }
+
+        const initial =
+          document.documentElement.getAttribute("data-theme") === "light"
+            ? "light"
+            : "dark";
+        applyTheme(initial);
+
+        toggle?.addEventListener("click", () => {
+          const current =
+            document.documentElement.getAttribute("data-theme") === "light"
+              ? "light"
+              : "dark";
+          const next = current === "light" ? "dark" : "light";
+          applyTheme(next);
+          try {
+            window.localStorage.setItem("steamtag-theme", next);
+          } catch (_err) {}
+        });
+      }
+
+      function initCopyButtons() {
+        const statusEl = document.getElementById("copy-status");
+        const timers = new WeakMap<Element, number>();
+
+        function announce(msg: string) {
+          if (statusEl) {
+            statusEl.textContent = msg;
+          }
+        }
+
+        function fallbackCopy(text: string): boolean {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          let ok = false;
+          try {
+            ok = document.execCommand("copy");
+          } catch (_err) {
+            ok = false;
+          }
+          document.body.removeChild(ta);
+          return ok;
+        }
+
+        function setButtonFeedback(btn: HTMLButtonElement, label: string, copied: boolean) {
+          const existingTimer = timers.get(btn);
+          if (existingTimer !== undefined) {
+            window.clearTimeout(existingTimer);
+          }
+
+          const original = btn.dataset.origLabel || btn.textContent || "Copy";
+          btn.dataset.origLabel = original;
+          btn.textContent = label;
+
+          if (copied) {
+            btn.setAttribute("data-copied", "true");
+          } else {
+            btn.removeAttribute("data-copied");
+          }
+
+          const timer = window.setTimeout(() => {
+            btn.textContent = original;
+            btn.removeAttribute("data-copied");
+            timers.delete(btn);
+          }, 1600);
+          timers.set(btn, timer);
+        }
+
+        document.addEventListener("click", (ev) => {
+          const target = ev.target;
+          if (!(target instanceof Element)) return;
+          const btn = target.closest("[data-copy-btn]");
+          if (!(btn instanceof HTMLButtonElement)) return;
+
+          const block = btn.closest("[data-code-block]");
+          const codeEl =
+            block?.querySelector("pre code") ??
+            block?.querySelector("pre") ??
+            block?.querySelector("[data-copy-target]");
+          const text = codeEl?.textContent;
+          if (text == null) return;
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(
+              () => {
+                setButtonFeedback(btn, "Copied", true);
+                announce("Copied snippet to clipboard.");
+              },
+              () => {
+                if (fallbackCopy(text)) {
+                  setButtonFeedback(btn, "Copied", true);
+                  announce("Copied snippet to clipboard.");
+                } else {
+                  setButtonFeedback(btn, "Failed", false);
+                  announce("Could not copy snippet. Select the text manually.");
+                }
+              },
+            );
+          } else if (fallbackCopy(text)) {
+            setButtonFeedback(btn, "Copied", true);
+            announce("Copied snippet to clipboard.");
+          } else {
+            setButtonFeedback(btn, "Failed", false);
+            announce("Could not copy snippet. Select the text manually.");
+          }
+        });
+      }
+
+      rewriteOrigin();
+      initThemeToggle();
+      initCopyButtons();
+    </script>
+  </body>
+</html>
